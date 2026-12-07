@@ -73,3 +73,23 @@ groups; PRIVATE groups and unknown groups both return 404. Both use the shared
 join transaction, which locks the user row before the group row, enforces the
 five-group and 20-member limits, handles rejoining after a self-leave, and
 writes `MEMBER_JOINED` atomically.
+
+`GET /api/groups/[id]/members` returns active members' names, roles, join
+times, and streaks only to an active member; nonmembers receive 404, and
+member email addresses are never selected. `POST /api/groups/[id]/leave`
+marks an active MEMBER as REMOVED and writes `MEMBER_LEFT`. Owners must first
+transfer ownership.
+
+`POST /api/groups/[id]/transfer-ownership` is restricted to the active current
+owner. In one transaction it changes `groups.ownerId`, updates both membership
+roles, and writes `OWNERSHIP_TRANSFERRED` with the new owner as
+`targetUserId`. `POST /api/groups/[id]/members/[userId]/remove` is also
+owner-only; it requires a trimmed 3-200 character reason and atomically marks
+the target REMOVED and writes `MEMBER_REMOVED` with the target and reason.
+
+These member operations lock the acting user's row first and the group row
+second. This serializes conflicting changes within a group while preserving
+the lock order used by joining. A self-leave has `removedById = null` and no
+removal reason; an owner removal records the owner's ID and required reason.
+This lets the join rule allow a self-left member to rejoin while blocking a
+member removed by the owner.

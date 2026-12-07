@@ -49,3 +49,98 @@ export function decideJoin(
 
   return existingMembership ? "rejoin" : "create";
 }
+
+export type GroupActionMembership = {
+  role: "OWNER" | "MEMBER";
+  status: "ACTIVE" | "REMOVED";
+};
+
+export function decideListMembers(
+  membership: GroupActionMembership | null,
+): "allow" | "not_member" {
+  return membership?.status === "ACTIVE" ? "allow" : "not_member";
+}
+
+export function decideLeave(
+  membership: GroupActionMembership | null,
+  userId: string,
+  groupOwnerId: string,
+): "not_member" | "owner_cannot_leave" | "leave" {
+  if (!membership || membership.status !== "ACTIVE") {
+    return "not_member";
+  }
+
+  if (membership.role === "OWNER" || userId === groupOwnerId) {
+    return "owner_cannot_leave";
+  }
+
+  return "leave";
+}
+
+export function decideRemove(
+  actorMembership: GroupActionMembership | null,
+  targetMembership: GroupActionMembership | null,
+  actorId: string,
+  targetUserId: string,
+  groupOwnerId: string,
+):
+  | "not_member"
+  | "forbidden"
+  | "self_removal"
+  | "target_not_member"
+  | "remove" {
+  if (!actorMembership || actorMembership.status !== "ACTIVE") {
+    return "not_member";
+  }
+
+  if (
+    actorId !== groupOwnerId ||
+    actorMembership.role !== "OWNER"
+  ) {
+    return "forbidden";
+  }
+
+  if (actorId === targetUserId) {
+    return "self_removal";
+  }
+
+  if (!targetMembership || targetMembership.status !== "ACTIVE") {
+    return "target_not_member";
+  }
+
+  return "remove";
+}
+
+export function decideTransfer(
+  actorMembership: GroupActionMembership | null,
+  targetMembership: GroupActionMembership | null,
+  actorId: string,
+  newOwnerId: string,
+  groupOwnerId: string,
+):
+  | "not_member"
+  | "forbidden"
+  | "target_not_member"
+  | "already_owner"
+  | "transfer" {
+  if (!actorMembership || actorMembership.status !== "ACTIVE") {
+    return "not_member";
+  }
+
+  if (
+    actorId !== groupOwnerId ||
+    actorMembership.role !== "OWNER"
+  ) {
+    return "forbidden";
+  }
+
+  if (!targetMembership || targetMembership.status !== "ACTIVE") {
+    return "target_not_member";
+  }
+
+  if (actorId === newOwnerId) {
+    return "already_owner";
+  }
+
+  return "transfer";
+}

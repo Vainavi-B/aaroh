@@ -35,3 +35,11 @@ export type CreateGroupInput = z.infer<typeof createGroupSchema>;
 export const joinByInviteCodeSchema = z.object({
   inviteCode: inviteCodeSchema,
 });
+
+export const transferOwnershipSchema = z.object({
+  newOwnerId: z.uuid(),
+});
+
+export const removeMemberSchema = z.object({
+  reason: z.string().trim().min(3).max(200),
+});

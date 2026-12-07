@@ -53,3 +53,16 @@
   `[userId, status]` and `[groupId, status]` indexes, and atomically updates or
   creates the membership and audit entry. The row locks serialize joins that
   could otherwise race either cap.
+- **Membership decisions (`lib/groups/rules.ts`)**: pure functions decide
+  access to the member list, leaving, owner removal, and ownership transfer.
+  Each check is constant time and has no Prisma or Next.js dependency.
+- **Membership actions (`lib/db/group-member-actions.ts`)**: list/leave/
+  transfer/remove operations run in Prisma transactions. Each locks the
+  acting user's row and then the group row; the group lock serializes
+  competing membership changes. Member listing selects only the name and
+  required public membership fields, never email.
+- **Membership routes (`app/api/groups/[id]/members/route.ts`, `leave/route.ts`,
+  `transfer-ownership/route.ts`, and
+  `members/[userId]/remove/route.ts`)**: handlers authenticate first, validate
+  route/body input, translate pure decision outcomes into HTTP statuses, and
+  log request-correlated events without logging removal reason text.

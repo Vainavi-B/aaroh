@@ -4,6 +4,8 @@ import {
   groupNameSchema,
   inviteCodeSchema,
   joinByInviteCodeSchema,
+  removeMemberSchema,
+  transferOwnershipSchema,
   timezoneSchema,
 } from "../../../lib/validation/groups";
 
@@ -26,6 +28,24 @@ describe("group validation schemas", () => {
     ).toEqual({ inviteCode: "ABCD2345" });
     expect(inviteCodeSchema.safeParse("ABCD01IL").success).toBe(false);
     expect(inviteCodeSchema.safeParse("SHORT").success).toBe(false);
+  });
+
+  it("validates ownership-transfer IDs and trimmed removal reasons", () => {
+    const newOwnerId = "46cb457a-0b03-4c25-98dc-e73459bde1f3";
+    expect(transferOwnershipSchema.parse({ newOwnerId })).toEqual({
+      newOwnerId,
+    });
+    expect(
+      transferOwnershipSchema.safeParse({ newOwnerId: "not-a-uuid" }).success,
+    ).toBe(false);
+
+    expect(removeMemberSchema.parse({ reason: "  Inactive member  " })).toEqual(
+      { reason: "Inactive member" },
+    );
+    expect(removeMemberSchema.safeParse({ reason: "no" }).success).toBe(false);
+    expect(removeMemberSchema.safeParse({ reason: "x".repeat(201) }).success).toBe(
+      false,
+    );
   });
 
   it("validates optional settings, bounds, integer values, and visibility", () => {

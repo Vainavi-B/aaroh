@@ -61,6 +61,7 @@ enum AuditAction {
   FREEZE_USED
   FREEZE_PURCHASED
   STREAK_BROKEN
+  OWNERSHIP_TRANSFERRED
 
   @@map("audit_action")
 }

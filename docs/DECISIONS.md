@@ -41,6 +41,23 @@ IANA timezone. Browser time is not used.
 - Owner-initiated removal records `removedById` and a non-empty
   `removedReason`; the database check requires a reason whenever a remover is
   recorded. Authorization must verify that the remover owns the group.
+- A self-leave is represented by status `REMOVED` with `removedById = NULL`
+  and `removedReason = NULL`; owner removal records the owner's ID and
+  required reason. Join logic treats a null `removedById` as self-leave, so
+  the member may rejoin; an owner-removed member cannot rejoin.
+- Only an active non-owner MEMBER may leave. The active current owner cannot
+  leave until ownership is transferred. A nonmember gets 404; an active
+  non-owner attempting owner-only actions gets 403.
+- Ownership transfer changes the group's `ownerId`, the old and new
+  membership roles, and an `OWNERSHIP_TRANSFERRED` audit entry with the new
+  owner as `targetUserId`, all in one transaction. The target must already be
+  an ACTIVE member; transferring to the current owner returns 409.
+- Member-list reads and membership mutations lock the acting user's row
+  first, then the group row. Keeping this order consistent with join
+  transactions avoids a cycle where concurrent transactions each hold a row
+  the other needs. The group lock serializes competing leave, removal, and
+  transfer requests; a repeated removal therefore returns 404 after the first
+  request succeeds.
 - `STREAK_BROKEN` audit entries identify the member who missed the day as
   `targetUserId`; the database requires a target for this action.
 
