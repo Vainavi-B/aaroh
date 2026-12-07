@@ -27,3 +27,29 @@
   Looking up a key and filtering its at-most-five timestamps is O(1); sweeping
   stale keys is O(m) in the number of remembered IP/email pairs and runs at
   most once per minute.
+
+## Groups
+
+- **Group validation (`lib/validation/groups.ts`)**: Zod trims the name and
+  checks bounded numeric settings. An IANA timezone check constructs an
+  `Intl.DateTimeFormat`; invalid zones throw and are rejected. Work is bounded
+  by the short input fields.
+- **Invite codes (`lib/groups/invite-code.ts`)**: eight independent
+  `crypto.randomInt` selections produce an eight-character code from an
+  unambiguous alphabet. Generation is O(8), with unbiased character selection.
+- **Group rules (`lib/groups/rules.ts`)**: keeps the active-group cap,
+  active-member cap, collision retry bound, creation defaults, and pure join
+  decision in a module with no Prisma or Next.js imports.
+- **Group creation (`app/api/groups/route.ts`)**: a transaction locks one
+  user's database row, counts ACTIVE memberships through the
+  `[userId, status]` index, and atomically creates the group, owner membership,
+  and audit record. The row lock serializes concurrent creates for that user.
+- **Group reads (`app/api/groups/[id]/route.ts`)**: lists filter by the
+  caller's ACTIVE memberships and sort newest first. Detail reads include at
+  most the caller's matching ACTIVE membership to apply private visibility and
+  owner-only invite-code rules.
+- **Joining groups (`lib/db/group-joins.ts`)**: each transaction locks the
+  user row and then the group row, counts ACTIVE memberships using the
+  `[userId, status]` and `[groupId, status]` indexes, and atomically updates or
+  creates the membership and audit entry. The row locks serialize joins that
+  could otherwise race either cap.

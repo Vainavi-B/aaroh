@@ -11,8 +11,33 @@ IANA timezone. Browser time is not used.
 
 - Day-close considers only memberships whose `joinedAt` is earlier than the
   start of the group-local date being evaluated.
-- A user may have at most five active group memberships. Enforce this in the
-  membership-join transaction.
+- A user may have at most five active group memberships. Enforce this in both
+  group-creation and membership-join transactions; each locks the user row
+  before counting ACTIVE memberships.
+- New groups default to PRIVATE visibility, the user's timezone, a 20-minute
+  daily goal, and 180 grace minutes. Names are trimmed and limited to 1-60
+  characters; goals are 1-240 minutes and grace is 0-360 minutes.
+- Public groups can be viewed by any logged-in user. Private groups can be
+  viewed only by ACTIVE members, and return 404 to other logged-in users.
+  Invite codes are visible only to the owner.
+- Invite codes are eight characters, generated with `crypto.randomInt` from
+  an alphabet that excludes `0`, `O`, `1`, `I`, and `L`. Group creation retries
+  unique-constraint collisions up to five times.
+- Group creation commits the group, ACTIVE OWNER membership, and
+  `GROUP_CREATED` audit entry together in one Prisma transaction.
+- Joining by invite code accepts either visibility; joining by ID accepts only
+  PUBLIC groups. Unknown invite codes and PRIVATE groups accessed by ID return
+  the same 404 body.
+- Group joining enforces at most 20 ACTIVE members per group. Join decisions
+  reject a user removed by the owner; a self-left membership is reactivated
+  with role MEMBER and a new `joinedAt`, clears removal fields, resets
+  `currentStreak` and `lastQualifiedDate`, and preserves `longestStreak`.
+- Every join transaction locks the user row first and the group row second.
+  Keep this order for all join paths to prevent transactions from waiting on
+  each other's rows in opposite order.
+- A `MEMBER_JOINED` audit entry is written in the same transaction as a new
+  membership or a reactivation. `joinedAt` is server time, so day-close does
+  not count the member for a day that began before they joined.
 - Owner-initiated removal records `removedById` and a non-empty
   `removedReason`; the database check requires a reason whenever a remover is
   recorded. Authorization must verify that the remover owns the group.

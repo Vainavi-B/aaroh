@@ -51,3 +51,25 @@ Next.js 16.5.0 names its pre-route convention `proxy.ts` (renamed from
 recommends secure checks close to data access. This API currently needs no
 Proxy: protected handlers call `requireUser()` directly, so no `proxy.ts` is
 added.
+
+## Groups
+
+`POST /api/groups` validates the name, IANA timezone, limits, and visibility,
+then creates the group, its ACTIVE OWNER membership, and a `GROUP_CREATED`
+audit entry in one Prisma transaction. The transaction locks the user row
+before counting ACTIVE memberships, enforcing the five-group cap across
+concurrent creates. Invite codes are generated in `lib/groups/invite-code.ts`
+and retried up to five times if the database reports a unique collision.
+
+`GET /api/groups` lists only the caller's ACTIVE memberships, newest groups
+first, with each membership role and the group's streak. `GET /api/groups/[id]`
+allows any logged-in user to view PUBLIC groups; PRIVATE groups appear as 404
+unless the caller is an ACTIVE member. The invite code is returned only to the
+group owner.
+
+`POST /api/groups/join` normalizes an invite code and joins the matching
+PUBLIC or PRIVATE group. `POST /api/groups/[id]/join` joins only PUBLIC
+groups; PRIVATE groups and unknown groups both return 404. Both use the shared
+join transaction, which locks the user row before the group row, enforces the
+five-group and 20-member limits, handles rejoining after a self-leave, and
+writes `MEMBER_JOINED` atomically.
