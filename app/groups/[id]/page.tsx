@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AppShell, useUser } from "@/components/app-shell";
 import { Button, Card, Field, inputClass, Notice, StreakBadge } from "@/components/ui";
 import { api, ApiError, errorMessage } from "@/lib/client/api";
-import type { Group, Member } from "@/lib/client/types";
+import { formatDuration } from "@/lib/client/format";
+import type { Group, Member, Today } from "@/lib/client/types";
 
 export default function GroupPage() {
   return (
@@ -22,6 +23,7 @@ function GroupView() {
   const { id } = useParams<{ id: string }>();
   const [group, setGroup] = useState<Group | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
+  const [today, setToday] = useState<Today | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -32,11 +34,16 @@ function GroupView() {
   const fetchGroup = useCallback(async () => {
     const g = await api<Group>(`/api/groups/${id}`);
     let list: Member[] | null = null;
+    let todayData: Today | null = null;
     if (g.myRole) {
-      const m = await api<{ members: Member[] }>(`/api/groups/${id}/members`);
+      const [m, t] = await Promise.all([
+        api<{ members: Member[] }>(`/api/groups/${id}/members`),
+        api<Today>(`/api/groups/${id}/today`),
+      ]);
       list = m.members;
+      todayData = t;
     }
-    return { group: g, members: list };
+    return { group: g, members: list, today: todayData };
   }, [id]);
 
   const handleLoadError = useCallback((e: unknown) => {
@@ -50,6 +57,7 @@ function GroupView() {
       const data = await fetchGroup();
       setGroup(data.group);
       setMembers(data.members);
+      setToday(data.today);
     } catch (e) {
       handleLoadError(e);
     }
@@ -63,6 +71,7 @@ function GroupView() {
         if (cancelled) return;
         setGroup(data.group);
         setMembers(data.members);
+        setToday(data.today);
       })
       .catch((e: unknown) => {
         if (!cancelled) handleLoadError(e);
@@ -177,6 +186,8 @@ function GroupView() {
         </Card>
       ) : null}
 
+      {today ? <TodayPanel today={today} meId={user.id} /> : null}
+
       {members ? (
         <section aria-labelledby="members-heading">
           <h2 id="members-heading" className="mb-3 font-display text-xl font-semibold">
@@ -188,7 +199,9 @@ function GroupView() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="font-medium">
-                      {member.name}
+                      <Link href={`/users/${member.userId}`} className="hover:text-indigo-deep hover:underline">
+                        {member.name}
+                      </Link>
                       {member.userId === user.id ? " (you)" : ""}
                     </div>
                     <div className="text-xs text-muted">
@@ -267,5 +280,61 @@ function GroupView() {
         <p className="text-xs text-muted">Owners cannot leave. Make someone else the owner first.</p>
       ) : null}
     </div>
+  );
+}
+
+function TodayPanel({ today, meId }: { today: Today; meId: string }) {
+  const goalSeconds = today.goalMinutes * 60;
+  const done = today.members.filter((m) => m.goalMet || m.totalSeconds >= goalSeconds).length;
+  const total = today.members.length;
+  const allDone = done === total && total > 0;
+
+  return (
+    <section aria-labelledby="today-heading">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="today-heading" className="font-display text-xl font-semibold">
+          Today
+        </h2>
+        <p className="text-sm text-muted">
+          Practice day {today.practiceDate} | goal {today.goalMinutes} min each
+        </p>
+      </div>
+      <Card>
+        <p className={`mb-4 text-sm font-medium ${allDone ? "text-leaf" : "text-ink"}`}>
+          {allDone
+            ? "Everyone has hit the goal today. The group streak is safe."
+            : `${done} of ${total} have hit the goal. ${total - done} still to practise.`}
+        </p>
+        <ul className="space-y-3">
+          {today.members.map((m) => {
+            const met = m.goalMet || m.totalSeconds >= goalSeconds;
+            const pct = goalSeconds > 0 ? Math.min(100, Math.round((m.totalSeconds / goalSeconds) * 100)) : 0;
+            return (
+              <li key={m.userId} className="text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">
+                    {m.name}
+                    {m.userId === meId ? " (you)" : ""}
+                  </span>
+                  <span className={met ? "font-medium text-leaf" : "text-muted"}>
+                    {met ? "Goal met" : m.totalSeconds > 0 ? formatDuration(m.totalSeconds) : "Not yet"}
+                  </span>
+                </div>
+                <div
+                  className="mt-1 h-2 overflow-hidden rounded-full bg-line"
+                  role="progressbar"
+                  aria-label={`${m.name} progress`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={pct}
+                >
+                  <div className={`h-full ${met ? "bg-leaf" : "bg-saffron"}`} style={{ width: `${pct}%` }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+    </section>
   );
 }

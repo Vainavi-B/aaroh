@@ -48,3 +48,61 @@ export type GroupProgress = {
   goalMet: boolean;
   pointsAwarded: boolean;
 };
+
+export type TodayMember = {
+  userId: string;
+  name: string;
+  role: "OWNER" | "MEMBER";
+  totalSeconds: number;
+  goalMet: boolean;
+  freezeUsed: boolean;
+};
+
+export type Today = {
+  practiceDate: string;
+  goalMinutes: number;
+  members: TodayMember[];
+};
+
+export type MyProfile = {
+  name: string;
+  email: string;
+  locality: string;
+  instruments: string[];
+  genres: string[];
+  experienceYears: number | null;
+  bio: string;
+  isPublic: boolean;
+};
+
+export type Overview = {
+  stats: {
+    sessions: number;
+    practiceSeconds: number;
+    goalDays: number;
+    bestCurrentStreak: number;
+    bestEverStreak: number;
+  };
+  groups: Array<{
+    id: string;
+    name: string;
+    role: "OWNER" | "MEMBER";
+    myCurrentStreak: number;
+    myLongestStreak: number;
+    groupStreak: number;
+  }>;
+  wallet: { points: number; freezes: number };
+};
+
+export type PublicProfile = {
+  id: string;
+  name: string;
+  locality: string | null;
+  instruments: string[];
+  genres: string[];
+  experienceYears: number | null;
+  bio: string | null;
+  bestStreak: number;
+  memberSince: string;
+  isSelf: boolean;
+};

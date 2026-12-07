@@ -83,7 +83,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
           <div className="flex items-center gap-3 text-sm">
-            <span className="hidden text-muted sm:inline">{user.name}</span>
+            <Link
+              href="/profile"
+              aria-current={pathname.startsWith("/profile") ? "page" : undefined}
+              title="View your profile"
+              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 font-medium hover:bg-saffron-soft ${
+                pathname.startsWith("/profile") ? "bg-saffron-soft text-saffron-dark" : "text-ink"
+              }`}
+            >
+              <span
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-deep text-xs font-semibold text-white"
+                aria-hidden="true"
+              >
+                {user.name.trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="hidden sm:inline">{user.name}</span>
+            </Link>
             <button onClick={logout} className="rounded-lg px-3 py-1.5 font-medium text-indigo-deep hover:bg-saffron-soft">
               Log out
             </button>

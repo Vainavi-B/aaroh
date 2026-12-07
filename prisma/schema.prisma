@@ -82,6 +82,7 @@ model User {
   ledgerEntries      PointsFreezeLedger[]
   auditActions       AuditLog[]           @relation("AuditActor")
   auditTargets       AuditLog[]           @relation("AuditTarget")
+  profile            UserProfile?
 
   @@map("users")
 }
@@ -216,4 +217,19 @@ model AuditLog {
   @@index([targetUserId, createdAt])
   @@index([action, createdAt])
   @@map("audit_log")
+}
+
+model UserProfile {
+  userId          String   @id @map("user_id") @db.Uuid
+  locality        String?
+  instruments     String[]
+  genres          String[]
+  experienceYears Int?     @map("experience_years")
+  bio             String?
+  isPublic        Boolean  @default(false) @map("is_public")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
 }

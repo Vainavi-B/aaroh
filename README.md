@@ -1,36 +1,172 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Aaroh
 
-## Getting Started
+**Practise together. Keep the streak.**
 
-First, run the development server:
+Aaroh is a daily practice tracker for musicians, a bit like Strava for riyaaz.
+You join a group, start a timer when you play, stop it when you finish, and the
+server keeps score. A group's streak grows when every member practises that day
+and resets when someone misses, unless that person spends a freeze they earned
+with points.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+It is a full-stack TypeScript project built as a capstone: the interesting
+parts are the correctness of the streak rules, the concurrency control around
+them, and the production habits (tests, structured logs, migrations, secrets).
+
+## Features
+
+- Accounts with hashed passwords, signed session cookies and login rate limiting
+- Groups with invite codes, public or private visibility, owner tools (remove a
+  member with a recorded reason, transfer ownership), member caps
+- A practice timer whose clock lives on the **server**, safe against retries and
+  double clicks, with a "today" view of who has practised
+- Streaks per member and per group, a nightly **day-close job**, freezes that
+  cover a missed day, and a points ledger that cannot double-award
+- Musician profiles (instruments, genres, locality, years of training) with a
+  public or private switch, plus a personal overview of streaks and totals
+- Demo data script, 120+ unit tests, structured JSON logs with request IDs
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React pages] -->|JSON over HTTP<br/>session cookie| R[Next.js route handlers<br/>app/api/**]
+  R --> V[zod validation]
+  R --> A[Auth helpers<br/>bcrypt, JWT, rate limit]
+  R --> D[lib/db<br/>transactions and locks]
+  D --> RULES[Pure rules<br/>lib/streaks, lib/practice, lib/groups]
+  D --> P[(PostgreSQL 16<br/>in Docker)]
+  S[Scheduler] -->|Bearer secret| J[POST /api/internal/day-close]
+  J --> D
+  R --> L[pino logs<br/>request IDs]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Design rule: **decisions are pure functions, side effects are thin.** The
+streak engine, the practice-date rule, join and leave permissions, freeze
+purchase and tag cleanup take plain values and return plain values, so they are
+unit tested without a database. The database layer gathers facts inside a
+transaction, asks the pure function what to do, and writes the answer.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tech stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Framework | Next.js 16 (App Router), React 19 | One codebase for pages and API |
+| Language | TypeScript (strict) | Types catch rule mistakes early |
+| Styling | Tailwind CSS 4 | Fast, consistent UI |
+| Database | PostgreSQL 16 (Docker) | Transactions, row locks, constraints |
+| ORM | Prisma 7 with the `pg` adapter | Typed queries and migrations |
+| Auth | bcryptjs (cost 12), jose (HS256 JWT) in an httpOnly cookie | Standard and auditable |
+| Validation | zod 4 | One schema per request body |
+| Logging | pino with redaction | Structured logs, no secrets or personal text |
+| Tests | Vitest | Fast unit tests of the pure rules |
 
-## Learn More
+## Run it locally
 
-To learn more about Next.js, take a look at the following resources:
+You need Node.js (developed on 26), npm, Git and Docker Desktop.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+git clone https://github.com/Vainavi-B/aaroh.git
+cd aaroh
+npm install
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# 1. environment
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
+# edit .env: set JWT_SECRET and DAY_CLOSE_SECRET to long random strings, e.g.
+#   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
-## Deploy on Vercel
+# 2. database
+docker compose up -d
+npx prisma migrate deploy
+npx prisma generate
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# 3. optional demo data (five musicians and a group with two weeks of history)
+npm run seed
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# 4. start
+npm run dev                   # http://localhost:3000
+```
+
+Useful scripts: `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run seed`.
+
+After changing `prisma/schema.prisma`: run `npx prisma migrate dev`, then
+`npx prisma generate`, then restart `npm run dev`.
+
+## Demo script (about five minutes)
+
+Run `npm run seed` first. All demo accounts use the password printed by the
+seed script (`DemoPass123!` by default). Sign in as `meera@demo.aaroh.app`.
+
+1. **Dashboard**: points, freezes, the group "Morning Riyaaz" with its streak.
+2. **Group page**: the **Today** panel shows who has practised and who has not.
+   Meera and Arjun met the goal, Kavya is partway, Ishaan and Nisha have not
+   started. The member list shows each person's own streak. Ishaan lost his
+   streak nine days ago; Kavya kept hers because she spent a freeze.
+3. **Why those numbers**: open `docs/STREAKS.md`. The seed script does not
+   hard-code streaks. It inserts practice history and runs the real day-close
+   code, so the numbers come from the rules.
+4. **Practice**: open Practice, start, wait a minute, stop. Show the progress
+   bar. Refresh while it is running to show the server keeps the clock.
+5. **Profile**: click your name in the top bar. Show your streaks per group,
+   totals, and the edit form with the public/private switch. Open another
+   member from the group page: Kavya's profile is public, Nisha's is private
+   and shows "Profile not available".
+6. **Day-close** (optional, terminal): call the job and show it is safe to
+   repeat (see `docs/STREAKS.md`).
+
+## API overview
+
+| Area | Endpoints |
+| --- | --- |
+| Health | `GET /api/health` |
+| Auth | `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
+| Groups | `GET, POST /api/groups`, `GET /api/groups/[id]`, `POST /api/groups/join`, `POST /api/groups/[id]/join`, `GET /api/groups/[id]/members`, `GET /api/groups/[id]/today`, `POST /api/groups/[id]/leave`, `POST /api/groups/[id]/transfer-ownership`, `POST /api/groups/[id]/members/[userId]/remove` |
+| Practice | `POST /api/practice-sessions` (Idempotency-Key header), `GET /api/practice-sessions/current`, `POST /api/practice-sessions/[id]/stop` |
+| Wallet | `GET /api/wallet`, `POST /api/wallet/freezes` (Idempotency-Key header) |
+| Profile | `GET, PUT /api/profile`, `GET /api/profile/overview`, `GET /api/users/[id]/profile` |
+| Internal | `POST /api/internal/day-close` (Bearer secret) |
+
+## Decisions worth reading
+
+- **Server time is the authority.** Start and stop are timestamped by the
+  server; the browser only draws the clock.
+- **Idempotency everywhere it matters.** Start uses a client key, stop is safe to
+  repeat, points and freeze spending use unique ledger keys.
+- **Append-only ledger.** Balances are sums, so history is never lost.
+- **One global lock order.** User rows first (ascending id), then the group row,
+  in every transaction, so transactions cannot deadlock each other.
+- **Private means invisible.** Private groups and private profiles answer 404, the
+  same as "does not exist", so nothing can be probed.
+- **Pure rules, tested.** A 30-day simulation test plays the streak engine over a
+  month with misses and freezes.
+
+More detail: `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/DSA_MAP.md`,
+`docs/STREAKS.md`.
+
+## Project layout
+
+```
+app/                 pages and route handlers (app/api/**)
+components/          shared React components
+lib/auth/            passwords, sessions, cookies, rate limiting
+lib/db/              database access: transactions, locks, ledger, day-close
+lib/groups/          group rules (pure)
+lib/practice/        session state machine, practice date, progress rules (pure)
+lib/streaks/         streak engine, dates, wallet rules (pure)
+lib/profile/         profile tag rules (pure)
+lib/validation/      zod schemas
+lib/logging/         pino logger and request IDs
+prisma/              schema and migrations
+scripts/seed.ts      demo data
+tests/               Vitest unit tests
+docs/                design notes
+```
+
+## Known limits and next steps
+
+- The login rate limiter is in memory, so it is per server process. A shared
+  store such as Redis is needed with more than one instance.
+- The day-close job must be triggered by a scheduler (cron, a hosted cron
+  service, or a queue worker). It is idempotent, so running it more often is safe.
+- Not built yet: the Practice Room (metronome, thalam patterns, shruti drone),
+  microphone-based "verified" practice, discovery of musicians and bands, and
+  metrics and tracing.
