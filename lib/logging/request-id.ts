@@ -11,3 +11,14 @@ export function getRequestId(request: Request): string {
     ? incomingId
     : randomUUID();
 }
+
+export function jsonWithRequestId(
+  body: unknown,
+  requestId: string,
+  init: ResponseInit = {},
+): Response {
+  const headers = new Headers(init.headers);
+  headers.set(REQUEST_ID_HEADER, requestId);
+
+  return Response.json(body, { ...init, headers });
+}

@@ -30,4 +30,13 @@ unknown-account login comparisons.
 `lib/auth/session.ts` signs and verifies HS256 JWTs with a seven-day expiry.
 The only application claim is the user ID in `sub`; the standard `exp` claim
 enforces expiry. The module requires `JWT_SECRET` to be at least 32 characters
-when it is loaded. Authentication routes and cookies have not yet been added.
+when it is loaded.
+
+`POST /api/auth/signup` validates and normalizes input, creates a bcrypt hash,
+and relies on the database unique constraint to resolve email races.
+`POST /api/auth/login` compares either the stored hash or a dummy hash and
+returns the same 401 body for unknown email and wrong password. Successful
+requests set the `aaroh_session` httpOnly cookie. Both handlers return a
+correlation ID header and log events without email, password, or token values.
+The login limiter is an in-memory sliding window; it is local-development
+protection, not a distributed production rate limiter.

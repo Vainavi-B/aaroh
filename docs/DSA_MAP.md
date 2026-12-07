@@ -22,3 +22,8 @@
 - **Session token (`lib/auth/session.ts`)**: signing and verification process
   a short JWT and its signature; cost is linear in token length. Verification
   returns the user ID or `null` for invalid/expired tokens.
+- **Login limiter (`lib/auth/login-rate-limit.ts`)**: a `Map` stores recent
+  failure timestamps under a SHA-256 key derived from IP and normalized email.
+  Looking up a key and filtering its at-most-five timestamps is O(1); sweeping
+  stale keys is O(m) in the number of remembered IP/email pairs and runs at
+  most once per minute.

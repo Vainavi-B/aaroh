@@ -42,3 +42,8 @@ IANA timezone. Browser time is not used.
   enforce token expiry.
 - `JWT_SECRET` must be configured and at least 32 characters long. Never log
   it, passwords, or password hashes.
+- Failed logins are limited to five per IP/email pair in a rolling 15-minute
+  window. The in-memory map is per server process and is not shared across
+  restarts or instances; production needs a shared atomic store such as Redis.
+- Only trust forwarded-IP headers when the deployment proxy strips client
+  values and writes its own header.
