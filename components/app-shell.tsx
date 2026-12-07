@@ -14,9 +14,14 @@ export function useUser(): User {
   return user;
 }
 
+function isActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 const links = [
   { href: "/dashboard", label: "Groups" },
   { href: "/practice", label: "Practice" },
+  { href: "/practice-room", label: "Practice room" },
 ];
 
 /** Wraps every signed-in page: checks the session, shows the top bar. */
@@ -70,9 +75,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   key={link.href}
                   href={link.href}
-                  aria-current={pathname.startsWith(link.href) ? "page" : undefined}
+                  aria-current={isActive(pathname, link.href) ? "page" : undefined}
                   className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-                    pathname.startsWith(link.href)
+                    isActive(pathname, link.href)
                       ? "bg-saffron-soft text-saffron-dark"
                       : "text-muted hover:text-ink"
                   }`}

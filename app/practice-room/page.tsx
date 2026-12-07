@@ -11,6 +11,7 @@ import {
   type DroneSettings,
   type MetronomeSettings,
 } from "@/lib/practice-room/engine";
+import { ThalamHands } from "@/components/thalam-hands";
 import { SCALES, keysFor, noteFrequency, scaleById, swaraLabel } from "@/lib/practice-room/scales";
 import {
   NOTE_NAMES,
@@ -220,6 +221,9 @@ function MetronomePanel() {
         <div className="mt-1 text-xs text-muted">
           {current ? `Beat ${current.beatIndex + 1} of ${pattern.length} | cycle ${current.cycle + 1}` : "Press start"}
         </div>
+        {mode === "thalam" ? (
+          <ThalamHands beat={current ? current.beat : null} beatKey={current ? current.tickIndex : -1} bpm={bpm} />
+        ) : null}
         <ol className="mt-4 flex flex-wrap justify-center gap-2" aria-label="Beats in the cycle">
           {pattern.map((beat, index) => {
             const active = current?.beatIndex === index;
@@ -237,7 +241,7 @@ function MetronomePanel() {
               >
                 <span className="text-sm leading-none">{index + 1}</span>
                 <span className="mt-0.5 leading-none">
-                  {beat.gesture === "clap" ? "clap" : beat.gesture === "wave" ? "wave" : beat.gesture === "finger" ? beat.label.slice(-1) : ""}
+                  {beat.gesture === "clap" ? "clap" : beat.gesture === "wave" ? "wave" : beat.gesture === "rest" ? "rest" : beat.gesture === "finger" ? beat.label.slice(-1) : ""}
                 </span>
               </li>
             );

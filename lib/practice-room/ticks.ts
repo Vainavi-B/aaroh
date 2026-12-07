@@ -6,7 +6,7 @@
 //           1 plain, 2 double, 3 tisra, 4 chatusra, 5 khanda, 7 misra
 //   tick  = one click; ticksPerBeat = gati
 
-export type Gesture = "clap" | "wave" | "finger" | "count";
+export type Gesture = "clap" | "wave" | "finger" | "rest" | "count";
 
 export type Beat = {
   gesture: Gesture;
