@@ -1,68 +1,68 @@
-import Image from "next/image";
+import Link from "next/link";
+
+const steps = [
+  {
+    title: "Make a group",
+    text: "Invite your band, your class or your practice buddies with a short code.",
+  },
+  {
+    title: "Practise every day",
+    text: "Start the timer, play, stop. The server keeps the clock, so the count is honest.",
+  },
+  {
+    title: "Keep the streak",
+    text: "If anyone in the group misses a day, the group streak resets. Earn points for freezes to cover a bad day.",
+  },
+];
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="flex flex-1 flex-col">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5">
+        <span className="font-display text-2xl font-semibold text-indigo-deep">Aaroh</span>
+        <nav className="flex items-center gap-2 text-sm font-medium" aria-label="Account">
+          <Link href="/login" className="rounded-lg px-3 py-1.5 text-indigo-deep hover:bg-saffron-soft">
+            Log in
+          </Link>
+          <Link href="/signup" className="rounded-lg bg-saffron px-4 py-2 text-white hover:bg-saffron-dark">
+            Sign up
+          </Link>
+        </nav>
+      </header>
+
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4">
+        <section className="py-16 sm:py-24">
+          <p className="mb-3 text-sm font-medium uppercase tracking-widest text-saffron-dark">
+            For musicians who mean it
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+          <h1 className="max-w-2xl font-display text-5xl font-semibold leading-tight text-ink sm:text-6xl">
+            Practise together. Keep the streak.
+          </h1>
+          <p className="mt-6 max-w-xl text-lg leading-8 text-muted">
+            Aaroh is a daily practice tracker for groups. Everyone logs their riyaaz, the group
+            streak grows, and nobody wants to be the one who breaks it.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/signup" className="rounded-lg bg-saffron px-6 py-3 font-medium text-white hover:bg-saffron-dark">
+              Start a group
+            </Link>
+            <Link href="/login" className="rounded-lg border border-line bg-white px-6 py-3 font-medium text-ink hover:bg-saffron-soft">
+              I already have an account
+            </Link>
+          </div>
+        </section>
+
+        <section className="grid gap-4 pb-20 sm:grid-cols-3" aria-label="How it works">
+          {steps.map((step, index) => (
+            <div key={step.title} className="rounded-2xl border border-line bg-card p-6">
+              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-full bg-indigo-deep font-display text-lg text-white">
+                {index + 1}
+              </div>
+              <h2 className="mb-1 font-display text-xl font-semibold">{step.title}</h2>
+              <p className="text-sm leading-6 text-muted">{step.text}</p>
+            </div>
+          ))}
+        </section>
       </main>
     </div>
   );
