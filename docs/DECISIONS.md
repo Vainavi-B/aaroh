@@ -32,3 +32,13 @@ IANA timezone. Browser time is not used.
   then checks the points and freeze balance, and only then inserts its ledger
   entries. The application must give each ledger entry a unique idempotency
   key.
+
+## Authentication rules
+
+- Passwords use bcryptjs with cost factor 12. Password input must be at least
+  eight characters and no more than 72 UTF-8 bytes.
+- Session tokens use HS256 and expire after seven days. The only
+  application-specific JWT claim is `sub` (the user ID); `exp` is present to
+  enforce token expiry.
+- `JWT_SECRET` must be configured and at least 32 characters long. Never log
+  it, passwords, or password hashes.
