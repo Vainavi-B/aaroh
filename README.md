@@ -23,6 +23,7 @@ them, and the production habits (tests, structured logs, migrations, secrets).
   cover a missed day, and a points ledger that cannot double-award
 - Musician profiles (instruments, genres, locality, years of training) with a
   public or private switch, plus a personal overview of streaks and totals
+- A **Practice Room** that runs in the browser: a metronome with Carnatic thalams, gati and a silent visual-only mode, a tanpura drone, and sustained piano or synth notes in nine scales
 - Demo data script, 120+ unit tests, structured JSON logs with request IDs
 
 ## Architecture
@@ -110,7 +111,8 @@ seed script (`DemoPass123!` by default). Sign in as `meera@demo.aaroh.app`.
    totals, and the edit form with the public/private switch. Open another
    member from the group page: Kavya's profile is public, Nisha's is private
    and shows "Profile not available".
-6. **Day-close** (optional, terminal): call the job and show it is safe to
+6. **Practice Room**: open Practice room. Pick Aadi thalam, start the metronome, switch the sound off to show the visual-only mode. Then open Shruti, choose Tanpura and press start, and try Sustained piano with the Mohanam scale.
+7. **Day-close** (optional, terminal): call the job and show it is safe to
    repeat (see `docs/STREAKS.md`).
 
 ## API overview
