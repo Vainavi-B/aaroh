@@ -1,1 +1,34 @@
-#Decision
+# Decisions
+
+## Practice date calculation
+
+`practiceDate` is the group-local calendar date of the server-recorded
+`stoppedAt` time minus that group's `graceMinutes`. The server subtracts the
+grace duration first, then converts the resulting instant to the group's
+IANA timezone. Browser time is not used.
+
+## Membership and day-close rules
+
+- Day-close considers only memberships whose `joinedAt` is earlier than the
+  start of the group-local date being evaluated.
+- A user may have at most five active group memberships. Enforce this in the
+  membership-join transaction.
+- Owner-initiated removal records `removedById` and a non-empty
+  `removedReason`; the database check requires a reason whenever a remover is
+  recorded. Authorization must verify that the remover owns the group.
+- `STREAK_BROKEN` audit entries identify the member who missed the day as
+  `targetUserId`; the database requires a target for this action.
+
+## Ledger rules
+
+- Balances are the sum of signed ledger `amount` values by user and
+  `balanceType`; ledger entries are append-only.
+- A practice award uses the idempotency key
+  `award:{userId}:{groupId}:{practiceDate}`.
+- Applying a freeze to a date uses
+  `freeze:{userId}:{groupId}:{date}`.
+- Freeze purchases debit 50 points and credit one freeze, with a maximum
+  balance of three freezes. The purchase transaction locks the user row first,
+  then checks the points and freeze balance, and only then inserts its ledger
+  entries. The application must give each ledger entry a unique idempotency
+  key.
