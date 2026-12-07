@@ -40,3 +40,14 @@ requests set the `aaroh_session` httpOnly cookie. Both handlers return a
 correlation ID header and log events without email, password, or token values.
 The login limiter is an in-memory sliding window; it is local-development
 protection, not a distributed production rate limiter.
+
+`GET /api/auth/me` calls `requireUser()`, which verifies the session cookie and
+loads only the user's ID, email, name, and timezone from PostgreSQL. Missing,
+invalid, expired, or orphaned tokens produce a 401. `POST /api/auth/logout`
+expires the same cookie using the same path and security flags as login.
+
+Next.js 16.5.0 names its pre-route convention `proxy.ts` (renamed from
+`middleware`). Proxy checks are optional optimistic filters; the auth guide
+recommends secure checks close to data access. This API currently needs no
+Proxy: protected handlers call `requireUser()` directly, so no `proxy.ts` is
+added.

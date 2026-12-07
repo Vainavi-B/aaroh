@@ -1,4 +1,3 @@
-import "dotenv/config";
 import { errors, jwtVerify, SignJWT } from "jose";
 
 const jwtSecret = process.env.JWT_SECRET;
