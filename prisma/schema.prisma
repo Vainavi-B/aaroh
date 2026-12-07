@@ -98,6 +98,7 @@ model Group {
   currentStreak     Int                  @default(0) @map("current_streak")
   longestStreak     Int                  @default(0) @map("longest_streak")
   lastCompletedDate DateTime?            @map("last_completed_date") @db.Date
+  lastClosedDate    DateTime?            @map("last_closed_date") @db.Date
   createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
   owner             User                 @relation("GroupOwner", fields: [ownerId], references: [id])
