@@ -112,3 +112,20 @@ export function evaluateDay(
     members: results,
   };
 }
+
+/**
+ * The solo streak is a group of one: the same member rules (qualified, frozen
+ * or missed) with no group around it. Reusing evaluateDay keeps the two streaks
+ * from ever drifting apart.
+ */
+export function evaluateSoloDay(
+  date: string,
+  input: Omit<MemberDayInput, "userId" | "joinedLocalDate">,
+): MemberDayResult {
+  const result = evaluateDay(
+    date,
+    [{ userId: "solo", joinedLocalDate: "0000-01-01", ...input }],
+    { currentStreak: 0, longestStreak: 0 },
+  );
+  return result.members[0];
+}

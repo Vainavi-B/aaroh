@@ -1,6 +1,10 @@
 import { getLatestRequestSummary, type RequestSummary } from "@/lib/db/contact-requests";
 import { prisma } from "@/lib/db/prisma";
 import { readBalances } from "@/lib/db/wallet";
+import { MIN_QUALIFYING_SECONDS } from "@/lib/practice/session-state";
+import { practiceDateFor } from "@/lib/practice/practice-date";
+import { dateOnly } from "@/lib/practice/progress";
+import { firstOpenDate } from "@/lib/streaks/dates";
 import { blankToNull, normalizeTags } from "@/lib/profile/tags";
 import type { UpdateProfileInput } from "@/lib/validation/profile";
 
@@ -14,6 +18,7 @@ export type MyProfile = {
   bio: string;
   openToTeaching: boolean;
   isPublic: boolean;
+  graceMinutes: number;
 };
 
 export async function getMyProfile(userId: string): Promise<MyProfile | null> {
@@ -22,6 +27,7 @@ export async function getMyProfile(userId: string): Promise<MyProfile | null> {
     select: {
       name: true,
       email: true,
+      graceMinutes: true,
       profile: {
         select: {
           locality: true,
@@ -46,6 +52,7 @@ export async function getMyProfile(userId: string): Promise<MyProfile | null> {
     bio: user.profile?.bio ?? "",
     openToTeaching: user.profile?.openToTeaching ?? false,
     isPublic: user.profile?.isPublic ?? false,
+    graceMinutes: user.graceMinutes,
   };
 }
 
@@ -64,7 +71,10 @@ export async function saveMyProfile(
     isPublic: input.isPublic,
   };
   await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { name: input.name } }),
+    prisma.user.update({
+      where: { id: userId },
+      data: { name: input.name, graceMinutes: input.graceMinutes },
+    }),
     prisma.userProfile.upsert({
       where: { userId },
       create: { userId, ...values },
@@ -90,10 +100,15 @@ export type Overview = {
     groupStreak: number;
   }>;
   wallet: { points: number; freezes: number };
+  solo: {
+    currentStreak: number;
+    longestStreak: number;
+    today: { practiceDate: string; totalSeconds: number; goalMet: boolean };
+  };
 };
 
 export async function getOverview(userId: string): Promise<Overview> {
-  const [memberships, sessionStats, goalDays, wallet] = await Promise.all([
+  const [memberships, sessionStats, goalDays, wallet, person] = await Promise.all([
     prisma.groupMember.findMany({
       where: { userId, status: "ACTIVE" },
       orderBy: { joinedAt: "asc" },
@@ -105,13 +120,39 @@ export async function getOverview(userId: string): Promise<Overview> {
       },
     }),
     prisma.practiceSession.aggregate({
-      where: { userId, state: "STOPPED" },
+      // Only practices that count (at least one minute), the same rule as streaks.
+      where: {
+        userId,
+        state: "STOPPED",
+        durationSeconds: { gte: MIN_QUALIFYING_SECONDS },
+      },
       _count: { _all: true },
       _sum: { durationSeconds: true },
     }),
-    prisma.dailyProgress.count({ where: { userId, goalMet: true } }),
+    // Days you reached the 30-minute goal, counted once per day (not once per group).
+    prisma.soloProgress.count({ where: { userId, goalMet: true } }),
     readBalances(prisma, userId),
+    prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        timezone: true,
+        graceMinutes: true,
+        soloCurrentStreak: true,
+        soloLongestStreak: true,
+        soloLastClosedDate: true,
+      },
+    }),
   ]);
+
+  // Today's solo progress, using the same date rule as a practice stop.
+  const soloDate = firstOpenDate(
+    practiceDateFor(new Date(), person.timezone, person.graceMinutes),
+    person.soloLastClosedDate ? person.soloLastClosedDate.toISOString().slice(0, 10) : null,
+  );
+  const soloToday = await prisma.soloProgress.findUnique({
+    where: { userId_practiceDate: { userId, practiceDate: dateOnly(soloDate) } },
+    select: { totalSeconds: true, goalMet: true },
+  });
 
   const groups = memberships.map((m) => ({
     id: m.group.id,
@@ -128,10 +169,19 @@ export async function getOverview(userId: string): Promise<Overview> {
       practiceSeconds: sessionStats._sum.durationSeconds ?? 0,
       goalDays,
       bestCurrentStreak: Math.max(0, ...groups.map((g) => g.myCurrentStreak)),
-      bestEverStreak: Math.max(0, ...groups.map((g) => g.myLongestStreak)),
+      bestEverStreak: Math.max(person.soloLongestStreak, ...groups.map((g) => g.myLongestStreak)),
     },
     groups,
     wallet,
+    solo: {
+      currentStreak: person.soloCurrentStreak,
+      longestStreak: person.soloLongestStreak,
+      today: {
+        practiceDate: soloDate,
+        totalSeconds: soloToday?.totalSeconds ?? 0,
+        goalMet: soloToday?.goalMet ?? false,
+      },
+    },
   };
 }
 

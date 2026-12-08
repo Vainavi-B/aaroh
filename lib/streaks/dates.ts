@@ -34,3 +34,25 @@ export function dateRange(from: string, to: string): string[] {
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
   return out;
 }
+
+/**
+ * A practice can never be credited to a day that is already closed (closing is
+ * final). If the date computed from the person's grace window falls on or before
+ * the last closed date, the practice counts for the first day that is still open.
+ */
+export function firstOpenDate(
+  practiceDate: string,
+  lastClosedDate: string | null,
+): string {
+  if (lastClosedDate === null) return practiceDate;
+  const earliest = addDays(lastClosedDate, 1);
+  return practiceDate < earliest ? earliest : practiceDate;
+}
+
+/**
+ * A group's day may only be closed once EVERY member's grace window for it is
+ * over, so the group uses the longest grace among its members.
+ */
+export function longestGrace(memberGraceMinutes: number[]): number {
+  return memberGraceMinutes.reduce((longest, value) => Math.max(longest, value), 0);
+}

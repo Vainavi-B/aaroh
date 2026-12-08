@@ -25,8 +25,6 @@ export const inviteCodeSchema = z
 export const createGroupSchema = z.object({
   name: groupNameSchema,
   timezone: timezoneSchema.optional(),
-  dailyGoalMinutes: z.number().int().min(1).max(240).optional(),
-  graceMinutes: z.number().int().min(0).max(360).optional(),
   visibility: z.enum(["PUBLIC", "PRIVATE"]).optional(),
 });
 

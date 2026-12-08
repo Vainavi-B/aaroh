@@ -48,7 +48,7 @@ describe("group validation schemas", () => {
     );
   });
 
-  it("validates optional settings, bounds, integer values, and visibility", () => {
+  it("validates optional settings and visibility", () => {
     const minimal = createGroupSchema.parse({ name: "  Guitar  " });
     expect(minimal).toEqual({ name: "Guitar" });
 
@@ -56,37 +56,9 @@ describe("group validation schemas", () => {
       createGroupSchema.safeParse({
         name: "Piano",
         timezone: "UTC",
-        dailyGoalMinutes: 1,
-        graceMinutes: 0,
         visibility: "PUBLIC",
       }).success,
     ).toBe(true);
-    expect(
-      createGroupSchema.safeParse({
-        name: "Drums",
-        dailyGoalMinutes: 240,
-        graceMinutes: 360,
-        visibility: "PRIVATE",
-      }).success,
-    ).toBe(true);
-
-    for (const dailyGoalMinutes of [0, 241, 1.5]) {
-      expect(
-        createGroupSchema.safeParse({
-          name: "Practice",
-          dailyGoalMinutes,
-        }).success,
-      ).toBe(false);
-    }
-
-    for (const graceMinutes of [-1, 361, 1.5]) {
-      expect(
-        createGroupSchema.safeParse({
-          name: "Practice",
-          graceMinutes,
-        }).success,
-      ).toBe(false);
-    }
 
     expect(
       createGroupSchema.safeParse({
@@ -94,5 +66,14 @@ describe("group validation schemas", () => {
         visibility: "FRIENDS",
       }).success,
     ).toBe(false);
+  });
+
+  it("no longer accepts a group goal or grace: both are fixed or personal now", () => {
+    const parsed = createGroupSchema.parse({
+      name: "Drums",
+      dailyGoalMinutes: 60,
+      graceMinutes: 30,
+    });
+    expect(parsed).toEqual({ name: "Drums" });
   });
 });

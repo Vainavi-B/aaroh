@@ -15,8 +15,11 @@ import {
   applyPractice,
   awardKey,
   dateOnly,
+  soloAwardKey,
 } from "@/lib/practice/progress";
 import { sanitizeMicSummary, type MicSummary } from "@/lib/practice/mic-summary";
+import { DAILY_GOAL_MINUTES } from "@/lib/practice/goals";
+import { firstOpenDate } from "@/lib/streaks/dates";
 
 type Tx = Prisma.TransactionClient;
 
@@ -132,6 +135,15 @@ export type GroupProgressView = {
   pointsAwarded: boolean;
 };
 
+export type SoloProgressView = {
+  practiceDate: string;
+  totalSeconds: number;
+  goalMet: boolean;
+  pointsAwarded: boolean;
+};
+
+const toDateString = (value: Date) => value.toISOString().slice(0, 10);
+
 export type StopSessionResult =
   | { kind: "user_missing" | "not_found" | "illegal" }
   | { kind: "already_stopped"; session: SessionView }
@@ -141,6 +153,7 @@ export type StopSessionResult =
       session: SessionView;
       countsTowardStreak: boolean;
       progress: GroupProgressView[];
+      solo: SoloProgressView | null;
     };
 
 export async function stopSession(
@@ -196,29 +209,32 @@ export async function stopSession(
 
     const counts = qualifies(durationSeconds);
     const progress: GroupProgressView[] = [];
+    let solo: SoloProgressView | null = null;
 
     if (counts) {
+      // The grace window and time zone for the SOLO streak are the person's own.
+      // (The user row is already locked above, so these reads cannot race.)
+      const person = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { graceMinutes: true, timezone: true, soloLastClosedDate: true },
+      });
+
       // One practice counts toward EVERY group the user is an active member of.
       const memberships = await tx.groupMember.findMany({
         where: { userId, status: "ACTIVE" },
         select: {
           groupId: true,
-          group: {
-            select: {
-              timezone: true,
-              graceMinutes: true,
-              dailyGoalMinutes: true,
-            },
-          },
+          group: { select: { timezone: true, lastClosedDate: true } },
         },
       });
 
       for (const membership of memberships) {
         const { groupId, group } = membership;
-        const practiceDate = practiceDateFor(
-          now,
-          group.timezone,
-          group.graceMinutes,
+        // The day is worked out with THIS person's grace, in the group's time
+        // zone, and can never land on a day the group has already closed.
+        const practiceDate = firstOpenDate(
+          practiceDateFor(now, group.timezone, person.graceMinutes),
+          group.lastClosedDate ? toDateString(group.lastClosedDate) : null,
         );
         const dayKey = {
           groupId_userId_practiceDate: {
@@ -236,7 +252,7 @@ export async function stopSession(
           existing?.totalSeconds ?? 0,
           existing?.goalMet ?? false,
           durationSeconds,
-          group.dailyGoalMinutes,
+          DAILY_GOAL_MINUTES,
         );
 
         await tx.dailyProgress.upsert({
@@ -281,9 +297,67 @@ export async function stopSession(
           pointsAwarded: update.newlyMet,
         });
       }
+
+      // The SOLO streak: every practice counts, group or no group. A solo goal day
+      // earns the same 10 points once, so someone with no group can still earn
+      // and buy a freeze. The cap of 3 freezes stops hoarding.
+      const soloDate = firstOpenDate(
+        practiceDateFor(now, person.timezone, person.graceMinutes),
+        person.soloLastClosedDate ? toDateString(person.soloLastClosedDate) : null,
+      );
+      const soloKey = {
+        userId_practiceDate: { userId, practiceDate: dateOnly(soloDate) },
+      };
+      const soloExisting = await tx.soloProgress.findUnique({
+        where: soloKey,
+        select: { totalSeconds: true, goalMet: true },
+      });
+      const soloUpdate = applyPractice(
+        soloExisting?.totalSeconds ?? 0,
+        soloExisting?.goalMet ?? false,
+        durationSeconds,
+        DAILY_GOAL_MINUTES,
+      );
+      await tx.soloProgress.upsert({
+        where: soloKey,
+        create: {
+          userId,
+          practiceDate: dateOnly(soloDate),
+          totalSeconds: soloUpdate.totalSeconds,
+          goalMet: soloUpdate.goalMet,
+          qualifiedAt: soloUpdate.goalMet ? now : null,
+        },
+        update: {
+          totalSeconds: soloUpdate.totalSeconds,
+          goalMet: soloUpdate.goalMet,
+          ...(soloUpdate.newlyMet ? { qualifiedAt: now } : {}),
+        },
+      });
+      if (soloUpdate.newlyMet) {
+        // The unique idempotency key makes a second award impossible.
+        await tx.pointsFreezeLedger.createMany({
+          data: [
+            {
+              userId,
+              groupId: null,
+              balanceType: "POINTS",
+              entryType: "PRACTICE_AWARD",
+              amount: POINTS_PER_QUALIFYING_DAY,
+              idempotencyKey: soloAwardKey(userId, soloDate),
+            },
+          ],
+          skipDuplicates: true,
+        });
+      }
+      solo = {
+        practiceDate: soloDate,
+        totalSeconds: soloUpdate.totalSeconds,
+        goalMet: soloUpdate.goalMet,
+        pointsAwarded: soloUpdate.newlyMet,
+      };
     }
 
-    return { kind: "stopped", session, countsTowardStreak: counts, progress };
+    return { kind: "stopped", session, countsTowardStreak: counts, progress, solo };
   });
 }
 

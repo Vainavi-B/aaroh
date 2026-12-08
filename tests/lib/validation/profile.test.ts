@@ -10,6 +10,7 @@ const valid = {
   bio: "Practising every morning.",
   openToTeaching: false,
   isPublic: true,
+  graceMinutes: 180,
 };
 
 describe("updateProfileSchema", () => {
@@ -41,6 +42,21 @@ describe("updateProfileSchema", () => {
     void openToTeaching;
     expect(updateProfileSchema.safeParse(rest).success).toBe(false);
     expect(updateProfileSchema.safeParse({ ...valid, openToTeaching: "yes" }).success).toBe(false);
+  });
+  it("accepts a personal grace window from 0 to 360 minutes", () => {
+    for (const graceMinutes of [0, 30, 180, 360]) {
+      expect(updateProfileSchema.safeParse({ ...valid, graceMinutes }).success).toBe(true);
+    }
+  });
+  it("rejects a grace window outside 0 to 360 or with a fraction", () => {
+    for (const graceMinutes of [-1, 361, 1.5, "180"]) {
+      expect(updateProfileSchema.safeParse({ ...valid, graceMinutes }).success).toBe(false);
+    }
+  });
+  it("requires the grace window to be sent", () => {
+    const { graceMinutes, ...rest } = valid;
+    void graceMinutes;
+    expect(updateProfileSchema.safeParse(rest).success).toBe(false);
   });
   it("rejects unknown fields (such as trying to set an id)", () =>
     expect(updateProfileSchema.safeParse({ ...valid, userId: "x" }).success).toBe(false));

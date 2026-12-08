@@ -7,6 +7,7 @@ import { AppShell, useUser } from "@/components/app-shell";
 import { Button, Card, Field, inputClass, Notice, StreakBadge } from "@/components/ui";
 import { api, ApiError, errorMessage } from "@/lib/client/api";
 import { formatDuration } from "@/lib/client/format";
+import { DAILY_GOAL_MINUTES } from "@/lib/practice/goals";
 import type { Group, Member, Today } from "@/lib/client/types";
 
 export default function GroupPage() {
@@ -141,7 +142,7 @@ function GroupView() {
         </Link>
         <h1 className="mt-2 font-display text-3xl font-semibold">{group.name}</h1>
         <p className="mt-1 text-sm text-muted">
-          Goal {group.dailyGoalMinutes} min a day | grace {group.graceMinutes} min | {group.timezone} |{" "}
+          Goal {DAILY_GOAL_MINUTES} min a day | {group.timezone} |{" "}
           {group.visibility === "PRIVATE" ? "Private" : "Public"}
         </p>
       </div>

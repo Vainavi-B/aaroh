@@ -1,10 +1,13 @@
+import { DAILY_GOAL_MINUTES, DEFAULT_GRACE_MINUTES } from "../practice/goals";
+
 export const MAX_ACTIVE_GROUPS = 5;
 export const MAX_ACTIVE_GROUP_MEMBERS = 20;
 export const MAX_INVITE_CODE_ATTEMPTS = 5;
 
 export const DEFAULT_GROUP_SETTINGS = {
-  dailyGoalMinutes: 20,
-  graceMinutes: 180,
+  // Stored for old rows only; the real goal is DAILY_GOAL_MINUTES and grace is per user.
+  dailyGoalMinutes: DAILY_GOAL_MINUTES,
+  graceMinutes: DEFAULT_GRACE_MINUTES,
   visibility: "PRIVATE" as const,
 };
 

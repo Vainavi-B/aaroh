@@ -74,6 +74,7 @@ export type MyProfile = {
   bio: string;
   openToTeaching: boolean;
   isPublic: boolean;
+  graceMinutes: number;
 };
 
 export type Overview = {
@@ -93,6 +94,18 @@ export type Overview = {
     groupStreak: number;
   }>;
   wallet: { points: number; freezes: number };
+  solo: {
+    currentStreak: number;
+    longestStreak: number;
+    today: { practiceDate: string; totalSeconds: number; goalMet: boolean };
+  };
+};
+
+export type SoloProgress = {
+  practiceDate: string;
+  totalSeconds: number;
+  goalMet: boolean;
+  pointsAwarded: boolean;
 };
 
 export type PublicProfile = {

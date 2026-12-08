@@ -1,13 +1,16 @@
 import { prisma } from "@/lib/db/prisma";
 import { expireStaleSessions } from "@/lib/db/practice-sessions";
+import { DAILY_GOAL_SECONDS } from "@/lib/practice/goals";
 import { dateOnly } from "@/lib/practice/progress";
 import {
   addDays,
   dateRange,
   latestClosableDate,
   localDateOf,
+  longestGrace,
 } from "@/lib/streaks/dates";
 import { evaluateDay, type MemberDayInput } from "@/lib/streaks/engine";
+import { closeSoloDays } from "@/lib/db/solo-day-close";
 
 /** A group not closed for a long time is caught up at most this many days. */
 export const MAX_CATCH_UP_DAYS = 31;
@@ -55,15 +58,13 @@ export async function closeGroupDays(
           id: string;
           owner_id: string;
           timezone: string;
-          grace_minutes: number;
-          daily_goal_minutes: number;
           current_streak: number;
           longest_streak: number;
           last_closed_date: Date | null;
           created_at: Date;
         }>
       >`
-        SELECT id, owner_id, timezone, grace_minutes, daily_goal_minutes,
+        SELECT id, owner_id, timezone,
                current_streak, longest_streak, last_closed_date, created_at
         FROM "groups"
         WHERE id = ${groupId}::uuid
@@ -79,7 +80,17 @@ export async function closeGroupDays(
       if (!group) return empty;
 
       // 3. Which dates are finished and not yet closed?
-      const closable = latestClosableDate(now, group.timezone, group.grace_minutes);
+      // Grace is personal now, so a day is only finished once EVERY member's
+      // grace window for it is over: use the longest grace in the group.
+      const graces = await tx.user.findMany({
+        where: { id: { in: userIds } },
+        select: { graceMinutes: true },
+      });
+      const closable = latestClosableDate(
+        now,
+        group.timezone,
+        longestGrace(graces.map((row) => row.graceMinutes)),
+      );
       const lastClosed = group.last_closed_date
         ? toDateString(group.last_closed_date)
         : null;
@@ -133,7 +144,7 @@ export async function closeGroupDays(
       let lastCompleted: string | null = null;
       let streakBreaks = 0;
       let freezesSpent = 0;
-      const goalSeconds = group.daily_goal_minutes * 60;
+      const goalSeconds = DAILY_GOAL_SECONDS;
 
       // 5. Replay each missing day in order.
       for (const date of dates) {
@@ -268,6 +279,11 @@ export type DayCloseSummary = {
   streakBreaks: number;
   freezesSpent: number;
   failedGroups: string[];
+  soloUsersClosed: number;
+  soloDaysClosed: number;
+  soloStreakBreaks: number;
+  soloFreezesSpent: number;
+  failedSoloUsers: string[];
 };
 
 /** The whole nightly job: expire stale sessions, then close each group in turn. */
@@ -280,6 +296,11 @@ export async function runDayClose(now: Date = new Date()): Promise<DayCloseSumma
     streakBreaks: 0,
     freezesSpent: 0,
     failedGroups: [],
+    soloUsersClosed: 0,
+    soloDaysClosed: 0,
+    soloStreakBreaks: 0,
+    soloFreezesSpent: 0,
+    failedSoloUsers: [],
   };
 
   // Page through groups so memory stays flat however many groups exist.
@@ -307,6 +328,35 @@ export async function runDayClose(now: Date = new Date()): Promise<DayCloseSumma
       } catch {
         // One broken group must not stop the others; the next run retries it.
         summary.failedGroups.push(id);
+      }
+    }
+  }
+
+  // Then the solo streaks: everyone who has ever practised, in pages.
+  let userCursor: string | undefined;
+  for (;;) {
+    const page = await prisma.user.findMany({
+      where: { OR: [{ soloCurrentStreak: { gt: 0 } }, { soloProgress: { some: {} } }] },
+      select: { id: true },
+      orderBy: { id: "asc" },
+      take: 100,
+      ...(userCursor ? { skip: 1, cursor: { id: userCursor } } : {}),
+    });
+    if (page.length === 0) break;
+    userCursor = page[page.length - 1].id;
+
+    for (const { id } of page) {
+      try {
+        const result = await closeSoloDays(id, now);
+        if (result.closedDates.length > 0) {
+          summary.soloUsersClosed += 1;
+          summary.soloDaysClosed += result.closedDates.length;
+          summary.soloStreakBreaks += result.streakBreaks;
+          summary.soloFreezesSpent += result.freezesSpent;
+        }
+      } catch {
+        // One broken user must not stop the others; the next run retries.
+        summary.failedSoloUsers.push(id);
       }
     }
   }

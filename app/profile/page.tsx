@@ -51,7 +51,7 @@ function ProfileView() {
     return <p className="text-sm text-muted">{error || "Loading..."}</p>;
   }
 
-  const { stats, groups, wallet } = overview;
+  const { stats, groups, wallet, solo } = overview;
 
   return (
     <div className="space-y-8">
@@ -85,8 +85,9 @@ function ProfileView() {
           Your practice in numbers
         </h2>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <Stat value={String(stats.bestCurrentStreak)} label="current streak" />
-          <Stat value={String(stats.bestEverStreak)} label="best streak" />
+          <Stat value={String(solo.currentStreak)} label="solo streak" />
+          <Stat value={String(stats.bestCurrentStreak)} label="group streak" />
+          <Stat value={String(stats.bestEverStreak)} label="best streak ever" />
           <Stat value={formatDuration(stats.practiceSeconds)} label="total practice" />
           <Stat value={String(stats.goalDays)} label="goal days" />
           <Stat value={String(stats.sessions)} label="sessions" />
@@ -139,6 +140,18 @@ function ProfileView() {
   );
 }
 
+// Every choice is a whole number of minutes between 0 and 6 hours.
+const GRACE_CHOICES = [0, 30, 60, 120, 180, 240, 300, 360];
+
+function graceLabel(minutes: number): string {
+  if (minutes === 0) return "None (the day ends at midnight)";
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return `${hours} hour${hours === 1 ? "" : "s"} after midnight`;
+  }
+  return `${minutes} minutes after midnight`;
+}
+
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <Card className="p-4">
@@ -163,6 +176,7 @@ function EditProfile({
   const [bio, setBio] = useState(initial.bio);
   const [openToTeaching, setOpenToTeaching] = useState(initial.openToTeaching);
   const [isPublic, setIsPublic] = useState(initial.isPublic);
+  const [grace, setGrace] = useState(initial.graceMinutes);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -184,6 +198,7 @@ function EditProfile({
           bio,
           openToTeaching,
           isPublic,
+          graceMinutes: grace,
         },
       });
       onSaved(result);
@@ -235,6 +250,19 @@ function EditProfile({
               </span>
             </span>
           </label>
+
+          <Field
+            label="My grace window"
+            hint="Practice you finish up to this long after midnight still counts for the day before. It is yours alone and applies in every group and to your solo streak."
+          >
+            <select className={inputClass} value={grace} onChange={(e) => setGrace(Number(e.target.value))}>
+              {GRACE_CHOICES.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {graceLabel(minutes)}
+                </option>
+              ))}
+            </select>
+          </Field>
 
           <Field label="A line about you" hint="Your teacher or gharana, what you are working on, what you are looking for. 400 characters at most.">
             <textarea className={`${inputClass} min-h-24`} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={400} />

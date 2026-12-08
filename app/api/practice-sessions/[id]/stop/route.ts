@@ -88,6 +88,7 @@ export async function POST(request: NextRequest, { params }: StopRouteContext) {
           session: sessionJson(result.session),
           countsTowardStreak: result.countsTowardStreak,
           progress: result.progress,
+          solo: result.solo,
         },
         requestId,
       );

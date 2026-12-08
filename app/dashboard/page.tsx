@@ -6,7 +6,8 @@ import { AppShell, useUser } from "@/components/app-shell";
 import { Button, Card, Field, inputClass, Notice, StreakBadge } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
 import { newKey } from "@/lib/client/format";
-import type { Group, Wallet } from "@/lib/client/types";
+import type { Group, Overview, Wallet } from "@/lib/client/types";
+import { DAILY_GOAL_MINUTES } from "@/lib/practice/goals";
 
 export default function DashboardPage() {
   return (
@@ -20,15 +21,17 @@ function Dashboard() {
   const user = useUser();
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   const fetchAll = useCallback(async () => {
-    const [g, w] = await Promise.all([
+    const [g, w, o] = await Promise.all([
       api<{ groups: Group[] }>("/api/groups"),
       api<Wallet>("/api/wallet"),
+      api<Overview>("/api/profile/overview"),
     ]);
-    return { groups: g.groups, wallet: w };
+    return { groups: g.groups, wallet: w, overview: o };
   }, []);
 
   // Used after an action (buy, create, join) to refresh the page data.
@@ -37,6 +40,7 @@ function Dashboard() {
       const data = await fetchAll();
       setGroups(data.groups);
       setWallet(data.wallet);
+      setOverview(data.overview);
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -50,6 +54,7 @@ function Dashboard() {
         if (cancelled) return;
         setGroups(data.groups);
         setWallet(data.wallet);
+        setOverview(data.overview);
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(errorMessage(e));
@@ -109,6 +114,29 @@ function Dashboard() {
         </div>
       </Card>
 
+      <section aria-labelledby="solo-heading">
+        <h2 id="solo-heading" className="mb-3 font-display text-xl font-semibold">
+          Your solo streak
+        </h2>
+        <Card className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <StreakBadge value={overview?.solo.currentStreak ?? 0} label="day solo streak" />
+            <p className="mt-2 text-xs text-muted">
+              Best {overview?.solo.longestStreak ?? 0}. Practise {DAILY_GOAL_MINUTES} minutes in a day, with or without a
+              group, to keep it going.
+            </p>
+          </div>
+          <div className="text-right">
+            <div className="text-sm text-muted">
+              Today {Math.floor((overview?.solo.today.totalSeconds ?? 0) / 60)} of {DAILY_GOAL_MINUTES} min
+            </div>
+            <Link href="/practice" className="mt-2 inline-block text-sm font-medium text-indigo-deep underline">
+              Practise now
+            </Link>
+          </div>
+        </Card>
+      </section>
+
       <section aria-labelledby="groups-heading">
         <h2 id="groups-heading" className="mb-3 font-display text-xl font-semibold">
           Your groups
@@ -129,7 +157,7 @@ function Dashboard() {
                   <div>
                     <h3 className="font-display text-lg font-semibold">{group.name}</h3>
                     <p className="mt-1 text-xs text-muted">
-                      Goal {group.dailyGoalMinutes} min a day
+                      Goal {DAILY_GOAL_MINUTES} min a day
                       {group.role === "OWNER" ? " | You own this group" : ""}
                     </p>
                   </div>
@@ -157,8 +185,6 @@ function Dashboard() {
 
 function CreateGroup({ onDone }: { onDone: () => Promise<void> }) {
   const [name, setName] = useState("");
-  const [goal, setGoal] = useState(20);
-  const [grace, setGrace] = useState(180);
   const [visibility, setVisibility] = useState<"PRIVATE" | "PUBLIC">("PRIVATE");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -169,7 +195,7 @@ function CreateGroup({ onDone }: { onDone: () => Promise<void> }) {
     setBusy(true);
     try {
       await api("/api/groups", {
-        body: { name, dailyGoalMinutes: goal, graceMinutes: grace, visibility },
+        body: { name, visibility },
       });
       setName("");
       await onDone();
@@ -187,14 +213,10 @@ function CreateGroup({ onDone }: { onDone: () => Promise<void> }) {
         <Field label="Group name">
           <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Daily goal (minutes)">
-            <input className={inputClass} type="number" min={1} max={240} value={goal} onChange={(e) => setGoal(Number(e.target.value))} required />
-          </Field>
-          <Field label="Grace (minutes)" hint="Practice up to this long after midnight still counts for the day before.">
-            <input className={inputClass} type="number" min={0} max={360} value={grace} onChange={(e) => setGrace(Number(e.target.value))} required />
-          </Field>
-        </div>
+        <p className="text-xs text-muted">
+          Every group uses the same {DAILY_GOAL_MINUTES}-minute daily goal, added up across the day, so nobody has to
+          change how long they play. Each member sets their own grace window in their profile.
+        </p>
         <Field label="Who can see it">
           <select className={inputClass} value={visibility} onChange={(e) => setVisibility(e.target.value as "PRIVATE" | "PUBLIC")}>
             <option value="PRIVATE">Private (invite code only)</option>

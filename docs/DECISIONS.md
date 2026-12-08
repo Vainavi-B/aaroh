@@ -2,10 +2,40 @@
 
 ## Practice date calculation
 
-`practiceDate` is the group-local calendar date of the server-recorded
-`stoppedAt` time minus that group's `graceMinutes`. The server subtracts the
-grace duration first, then converts the resulting instant to the group's
-IANA timezone. Browser time is not used.
+`practiceDate` is the calendar date, in the group's IANA timezone, of the
+server-recorded `stoppedAt` time minus **the practising person's own**
+`graceMinutes` (a setting on the user, 0-360, default 180). The server
+subtracts the grace duration first, then converts the resulting instant to the
+timezone. Browser time is not used. The solo streak uses the same rule with the
+user's own timezone.
+
+A practice can never be credited to a day that is already closed: if the
+computed date is on or before the group's `lastClosedDate` (or the user's
+`soloLastClosedDate`), it counts for the first day still open
+(`firstOpenDate`).
+
+## Fixed daily goal, personal grace, solo streak
+
+- The daily goal is **30 minutes for everyone**, added up across the day's
+  sessions (`lib/practice/goals.ts`). It is the same for every group and the
+  solo streak, so nobody changes how long they play to fit a group. The old
+  `groups.daily_goal_minutes` and `groups.grace_minutes` columns remain but are
+  no longer read.
+- Grace is **personal** and applies in every group. A group day closes only once
+  every member's grace window for it is over, so day-close uses the longest
+  grace among the group's active members (`longestGrace`).
+- Every practice (at least one minute) feeds the **solo streak**, whether or
+  not the person is in a group. `solo_progress` holds one row per user per day;
+  `evaluateSoloDay` reuses the group member rules (qualified, frozen, missed),
+  and the day-close job closes solo days too (`closeSoloDays`).
+- Freezes protect solo streaks as well. Each streak (every group and the solo
+  streak) is protected separately and spends its own freeze for a missed day.
+  A solo goal day earns the same 10 points once (`award-solo:` ledger key), so a
+  person with no group can still earn and buy a freeze. The cap of 3 freezes
+  stops hoarding.
+- Locking: solo close and practice stops lock only the user row, the same first
+  lock group closing takes, and read freezes after locking, so two closes cannot
+  spend the same freeze.
 
 ## Membership and day-close rules
 
@@ -14,9 +44,9 @@ IANA timezone. Browser time is not used.
 - A user may have at most five active group memberships. Enforce this in both
   group-creation and membership-join transactions; each locks the user row
   before counting ACTIVE memberships.
-- New groups default to PRIVATE visibility, the user's timezone, a 20-minute
-  daily goal, and 180 grace minutes. Names are trimmed and limited to 1-60
-  characters; goals are 1-240 minutes and grace is 0-360 minutes.
+- New groups default to PRIVATE visibility and the user's timezone. Names are
+  trimmed and limited to 1-60 characters. The goal is fixed at 30 minutes and
+  grace is a personal setting (0-360 minutes), not a group setting.
 - Public groups can be viewed by any logged-in user. Private groups can be
   viewed only by ACTIVE members, and return 404 to other logged-in users.
   Invite codes are visible only to the owner.

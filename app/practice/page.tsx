@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
-import { Button, Card, Notice } from "@/components/ui";
+import { Button, Card, Notice, StreakBadge } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatClock, formatDuration, newKey } from "@/lib/client/format";
-import type { Group, GroupProgress, PracticeSession } from "@/lib/client/types";
+import type { Group, GroupProgress, Overview, PracticeSession, SoloProgress } from "@/lib/client/types";
+import { DAILY_GOAL_MINUTES } from "@/lib/practice/goals";
 
 type CurrentResponse = {
   session: PracticeSession | null;
@@ -17,6 +18,7 @@ type StopResponse = {
   session: PracticeSession;
   countsTowardStreak?: boolean;
   progress?: GroupProgress[];
+  solo?: SoloProgress | null;
   alreadyStopped?: boolean;
   expired?: boolean;
 };
@@ -35,22 +37,25 @@ function Practice() {
   const [baseMs, setBaseMs] = useState(0);
   const [now, setNow] = useState(0);
   const [groups, setGroups] = useState<Group[]>([]);
+  const [overview, setOverview] = useState<Overview | null>(null);
   const [result, setResult] = useState<StopResponse | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const fetchState = useCallback(async () => {
-    const [current, g] = await Promise.all([
+    const [current, g, o] = await Promise.all([
       api<CurrentResponse>("/api/practice-sessions/current"),
       api<{ groups: Group[] }>("/api/groups"),
+      api<Overview>("/api/profile/overview"),
     ]);
-    return { current, groups: g.groups };
+    return { current, groups: g.groups, overview: o };
   }, []);
 
   const applyState = useCallback(
-    (data: { current: CurrentResponse; groups: Group[] }) => {
+    (data: { current: CurrentResponse; groups: Group[]; overview: Overview }) => {
       setGroups(data.groups);
+      setOverview(data.overview);
       if (data.current.session) {
         const clock = Date.now();
         setSession(data.current.session);
@@ -130,6 +135,7 @@ function Practice() {
       });
       setResult(response);
       setSession(null);
+      await refresh(); // re-read the solo streak and today's totals
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -139,7 +145,11 @@ function Practice() {
 
   const elapsed = running ? Math.max(0, (now - baseMs) / 1000) : 0;
   const groupName = (groupId: string) => groups.find((g) => g.id === groupId)?.name ?? "Group";
-  const goalMinutes = (groupId: string) => groups.find((g) => g.id === groupId)?.dailyGoalMinutes ?? 0;
+  const goalMinutes = () => DAILY_GOAL_MINUTES;
+  const soloToday = overview?.solo.today;
+  const soloPct = soloToday
+    ? Math.min(100, Math.round((soloToday.totalSeconds / (DAILY_GOAL_MINUTES * 60)) * 100))
+    : 0;
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
@@ -151,6 +161,28 @@ function Practice() {
       </div>
 
       {error ? <Notice>{error}</Notice> : null}
+
+      {overview ? (
+        <Card>
+          <div className="flex items-center justify-between gap-3">
+            <StreakBadge value={overview.solo.currentStreak} label="day solo streak" />
+            <span className="text-xs text-muted">Best {overview.solo.longestStreak}</span>
+          </div>
+          <div className="mt-3 flex justify-between text-sm">
+            <span className="font-medium">Today</span>
+            <span className="text-muted">
+              {formatDuration(soloToday?.totalSeconds ?? 0)} of {DAILY_GOAL_MINUTES} min
+            </span>
+          </div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
+            <div className={`h-full ${soloToday?.goalMet ? "bg-leaf" : "bg-saffron"}`} style={{ width: `${soloPct}%` }} />
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Every practice counts here, with or without a group. {DAILY_GOAL_MINUTES} minutes in a day keeps your streak
+            going, and several sessions add up.
+          </p>
+        </Card>
+      ) : null}
 
       <Card className="py-10 text-center">
         <div
@@ -194,10 +226,22 @@ function Practice() {
           {result.countsTowardStreak === false && !result.expired && !result.alreadyStopped ? (
             <p className="mt-2 text-sm text-muted">Under 1 minute, so this one does not count toward a streak.</p>
           ) : null}
+          {result.solo ? (
+            <p className="mt-3 text-sm">
+              <span className="font-medium">Solo streak:</span>{" "}
+              <span className="text-muted">
+                {formatDuration(result.solo.totalSeconds)} of {DAILY_GOAL_MINUTES} min today
+                {result.solo.goalMet ? " (goal met)" : ""}
+              </span>
+              {result.solo.pointsAwarded ? (
+                <span className="ml-2 text-xs font-medium text-leaf">+10 points</span>
+              ) : null}
+            </p>
+          ) : null}
           {result.progress && result.progress.length > 0 ? (
             <ul className="mt-4 space-y-3">
               {result.progress.map((p) => {
-                const goal = goalMinutes(p.groupId) * 60;
+                const goal = goalMinutes() * 60;
                 const pct = goal > 0 ? Math.min(100, Math.round((p.totalSeconds / goal) * 100)) : 0;
                 return (
                   <li key={p.groupId} className="text-sm">
@@ -206,7 +250,7 @@ function Practice() {
                         {groupName(p.groupId)}
                       </Link>
                       <span className="text-muted">
-                        {formatDuration(p.totalSeconds)} of {goalMinutes(p.groupId)} min today
+                        {formatDuration(p.totalSeconds)} of {goalMinutes()} min today
                       </span>
                     </div>
                     <div className="mt-1 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
@@ -227,11 +271,11 @@ function Practice() {
 
       {ready && groups.length === 0 ? (
         <Notice kind="info">
-          You are not in a group yet, so practice will not count toward a streak.{" "}
+          You are not in a group yet, so this practice only counts toward your solo streak.{" "}
           <Link href="/dashboard" className="font-medium underline">
-            Create or join one
-          </Link>
-          .
+            Create or join a group
+          </Link>{" "}
+          to share your streak with others.
         </Notice>
       ) : null}
     </div>

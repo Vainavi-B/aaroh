@@ -80,6 +80,13 @@ model User {
   email              String               @unique
   passwordHash       String               @map("password_hash")
   googleSub          String?              @unique @map("google_sub")
+  /// How long after midnight a practice still counts for the day before. Personal, applies in every group.
+  graceMinutes       Int                  @default(180) @map("grace_minutes")
+  /// Solo streak: every practice counts, no group needed. Updated by the day-close job.
+  soloCurrentStreak  Int                  @default(0) @map("solo_current_streak")
+  soloLongestStreak  Int                  @default(0) @map("solo_longest_streak")
+  soloLastClosedDate DateTime?            @map("solo_last_closed_date") @db.Date
+  soloProgress       SoloProgress[]
   name               String
   timezone           String               @default("Asia/Kolkata")
   createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -104,8 +111,10 @@ model Group {
   name              String
   timezone          String               @default("Asia/Kolkata")
   ownerId           String               @map("owner_id") @db.Uuid
+  /// Legacy: grace is now a personal setting on the user, and this value is no longer read.
   graceMinutes      Int                  @default(180) @map("grace_minutes")
-  dailyGoalMinutes  Int                  @default(20) @map("daily_goal_minutes")
+  /// Legacy: the daily goal is a fixed 30 minutes for every group (lib/practice/goals.ts); not read.
+  dailyGoalMinutes  Int                  @default(30) @map("daily_goal_minutes")
   visibility        Visibility           @default(PUBLIC)
   inviteCode        String               @unique @map("invite_code")
   currentStreak     Int                  @default(0) @map("current_streak")
@@ -191,6 +200,23 @@ model DailyProgress {
   @@index([groupId, practiceDate, goalMet])
   @@index([userId, practiceDate])
   @@map("daily_progress")
+}
+
+/// One row per user per practice day for the solo streak (no group involved).
+model SoloProgress {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  practiceDate DateTime  @map("practice_date") @db.Date
+  totalSeconds Int       @default(0) @map("total_seconds")
+  goalMet      Boolean   @default(false) @map("goal_met")
+  freezeUsed   Boolean   @default(false) @map("freeze_used")
+  qualifiedAt  DateTime? @map("qualified_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, practiceDate])
+  @@map("solo_progress")
 }
 
 model PointsFreezeLedger {

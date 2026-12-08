@@ -79,11 +79,10 @@ export async function POST(request: NextRequest) {
   const groupData = {
     name: parsed.data.name,
     timezone: timezone.data,
-    dailyGoalMinutes:
-      parsed.data.dailyGoalMinutes ??
-      DEFAULT_GROUP_SETTINGS.dailyGoalMinutes,
-    graceMinutes:
-      parsed.data.graceMinutes ?? DEFAULT_GROUP_SETTINGS.graceMinutes,
+    // Goal and grace are no longer group settings (fixed goal, personal grace);
+    // the columns only hold their defaults.
+    dailyGoalMinutes: DEFAULT_GROUP_SETTINGS.dailyGoalMinutes,
+    graceMinutes: DEFAULT_GROUP_SETTINGS.graceMinutes,
     visibility: parsed.data.visibility ?? DEFAULT_GROUP_SETTINGS.visibility,
   };
 

@@ -3,6 +3,7 @@ import {
   POINTS_PER_QUALIFYING_DAY,
   applyPractice,
   awardKey,
+  soloAwardKey,
   dateOnly,
 } from "../../../lib/practice/progress";
 
@@ -34,4 +35,11 @@ describe("awardKey and dateOnly", () => {
     expect(dateOnly("2026-12-07").toISOString()).toBe("2026-12-07T00:00:00.000Z"));
   it("awards 10 points per qualifying day", () =>
     expect(POINTS_PER_QUALIFYING_DAY).toBe(10));
+});
+
+describe("soloAwardKey", () => {
+  it("is one key per person per day, separate from group award keys", () => {
+    expect(soloAwardKey("u1", "2026-12-07")).toBe("award-solo:u1:2026-12-07");
+    expect(soloAwardKey("u1", "2026-12-07")).not.toBe(awardKey("u1", "g1", "2026-12-07"));
+  });
 });

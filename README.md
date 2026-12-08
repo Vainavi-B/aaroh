@@ -29,6 +29,11 @@ every three hours, which also keeps the free database from pausing.
   ID token verified against Google's keys, verified emails only)
 - Groups with invite codes, public or private visibility, owner tools (remove a
   member with a recorded reason, transfer ownership), member caps
+- One fixed **30-minute daily goal** for every group, added up across the day, and a
+  **personal grace window** (set in your profile) that applies in every group. One
+  practice counts in all your groups at once.
+- A **solo streak**: every practice counts, with or without a group, and freezes
+  can protect it too
 - A practice timer whose clock lives on the **server**, safe against retries and
   double clicks, with a "today" view of who has practised
 - Streaks per member and per group, a nightly **day-close job**, freezes that

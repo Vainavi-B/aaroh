@@ -33,6 +33,11 @@ export function awardKey(
   return `award:${userId}:${groupId}:${practiceDate}`;
 }
 
+/** Solo-day award key: one award per person per solo goal day, however many groups they are in. */
+export function soloAwardKey(userId: string, practiceDate: string): string {
+  return `award-solo:${userId}:${practiceDate}`;
+}
+
 /** "YYYY-MM-DD" -> a Date at UTC midnight, which Prisma stores as a DATE. */
 export function dateOnly(practiceDate: string): Date {
   return new Date(`${practiceDate}T00:00:00.000Z`);

@@ -10,15 +10,17 @@ import "dotenv/config";
 import { prisma } from "../lib/db/prisma";
 import { hashPassword } from "../lib/auth/password";
 import { closeGroupDays } from "../lib/db/day-close";
+import { closeSoloDays } from "../lib/db/solo-day-close";
+import { DAILY_GOAL_MINUTES } from "../lib/practice/goals";
 import { practiceDateFor } from "../lib/practice/practice-date";
-import { awardKey, dateOnly } from "../lib/practice/progress";
+import { awardKey, dateOnly, soloAwardKey } from "../lib/practice/progress";
 import { addDays } from "../lib/streaks/dates";
 
 const DOMAIN = "@demo.aaroh.app";
 const PASSWORD = process.env.SEED_PASSWORD ?? "DemoPass123!";
 const TIMEZONE = "Asia/Kolkata";
 const GRACE = 180;
-const GOAL_MINUTES = 20;
+const GOAL_MINUTES = DAILY_GOAL_MINUTES; // fixed at 30 for every group and the solo streak
 const INVITE_CODE = "SADHANA7";
 const HISTORY_DAYS = 15;
 
@@ -42,7 +44,7 @@ type Person = {
 
 const PEOPLE: Person[] = [
   {
-    key: "meera", name: "Meera Raghavan", missed: [], todayMinutes: 25,
+    key: "meera", name: "Meera Raghavan", missed: [], todayMinutes: 35,
     profile: { locality: "Mylapore, Chennai", instruments: ["Veena", "Vocals"], genres: ["Carnatic"], experienceYears: 12,
       bio: "Learning under a senior vidwan. Currently working on varnams and manodharma.", openToTeaching: true, isPublic: true },
   },
@@ -128,7 +130,7 @@ async function resetDemoData() {
   ]);
 }
 
-/** Deterministic "looks human" practice length, 20 to 34 minutes. */
+/** Deterministic "looks human" practice length, 30 to 44 minutes. */
 function minutesFor(personIndex: number, daysAgo: number): number {
   return GOAL_MINUTES + ((personIndex * 7 + daysAgo * 3) % 15);
 }
@@ -279,7 +281,27 @@ async function main() {
           qualifiedAt: goalMet ? new Date(startedAt.getTime() + seconds * 1000) : null,
         },
       });
+      // The same practice also feeds the solo streak (and earns solo points).
+      await prisma.soloProgress.create({
+        data: {
+          userId,
+          practiceDate: dateOnly(date),
+          totalSeconds: seconds,
+          goalMet,
+          qualifiedAt: goalMet ? new Date(startedAt.getTime() + seconds * 1000) : null,
+        },
+      });
       if (goalMet) {
+        await prisma.pointsFreezeLedger.create({
+          data: {
+            userId,
+            groupId: null,
+            balanceType: "POINTS",
+            entryType: "PRACTICE_AWARD",
+            amount: 10,
+            idempotencyKey: soloAwardKey(userId, date),
+          },
+        });
         await prisma.pointsFreezeLedger.create({
           data: {
             userId,
@@ -299,6 +321,14 @@ async function main() {
   console.log(
     `Closed ${result.closedDates.length} days, ${result.streakBreaks} streak break(s), ${result.freezesSpent} freeze(s) spent.`,
   );
+
+  // Solo streaks: the same day-close code, one person at a time
+  let soloBreaks = 0;
+  for (const person of PEOPLE) {
+    const solo = await closeSoloDays(ids.get(person.key)!, now);
+    soloBreaks += solo.streakBreaks;
+  }
+  console.log(`Solo streaks computed, ${soloBreaks} streak break(s).`);
 
   const finalGroup = await prisma.group.findUniqueOrThrow({
     where: { id: group.id },

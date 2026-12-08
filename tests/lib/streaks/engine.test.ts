@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateDay,
+  evaluateSoloDay,
   type MemberDayInput,
   type MemberDayResult,
 } from "../../../lib/streaks/engine";
@@ -182,5 +183,49 @@ describe("30-day simulation", () => {
     const half = simulate({ 5: ["asha", "bala"] }, { asha: 1 });
     expect(half.history[4].outcome).toBe("BREAK");
     expect(half.group.currentStreak).toBe(25);
+  });
+});
+
+describe("evaluateSoloDay (a streak of one)", () => {
+  const base = {
+    qualified: true,
+    alreadyFrozen: false,
+    freezesAvailable: 0,
+    currentStreak: 4,
+    longestStreak: 9,
+  };
+
+  it("a goal day adds one to the streak", () => {
+    const r = evaluateSoloDay(DAY, base);
+    expect(r.outcome).toBe("QUALIFIED");
+    expect(r.currentStreak).toBe(5);
+    expect(r.longestStreak).toBe(9);
+  });
+  it("a new best streak raises the longest", () => {
+    const r = evaluateSoloDay(DAY, { ...base, currentStreak: 9 });
+    expect(r.currentStreak).toBe(10);
+    expect(r.longestStreak).toBe(10);
+  });
+  it("a missed day with no freeze breaks the streak", () => {
+    const r = evaluateSoloDay(DAY, { ...base, qualified: false });
+    expect(r.outcome).toBe("MISSED");
+    expect(r.currentStreak).toBe(0);
+    expect(r.streakBroken).toBe(true);
+  });
+  it("a missed day with a freeze keeps the streak and spends the freeze", () => {
+    const r = evaluateSoloDay(DAY, { ...base, qualified: false, freezesAvailable: 1 });
+    expect(r.outcome).toBe("FROZEN");
+    expect(r.spendFreeze).toBe(true);
+    expect(r.currentStreak).toBe(4);
+  });
+  it("re-running a frozen day does not spend a second freeze", () => {
+    const r = evaluateSoloDay(DAY, { ...base, qualified: false, alreadyFrozen: true, freezesAvailable: 3 });
+    expect(r.outcome).toBe("FROZEN");
+    expect(r.spendFreeze).toBe(false);
+  });
+  it("missing a day with no streak does not count as a break", () => {
+    const r = evaluateSoloDay(DAY, { ...base, qualified: false, currentStreak: 0 });
+    expect(r.outcome).toBe("MISSED");
+    expect(r.streakBroken).toBe(false);
   });
 });
