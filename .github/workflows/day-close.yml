@@ -1,0 +1,27 @@
+name: Day close
+
+# Calls the deployed app's day-close endpoint every few hours. The job is safe to repeat:
+# each group remembers the last day it closed. The repository secrets APP_URL (for example
+# https://your-app.vercel.app) and DAY_CLOSE_SECRET must be set; until then this does nothing.
+# The calls also touch the database, which helps keep a free Supabase project from pausing.
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+jobs:
+  call:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call day-close
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          DAY_CLOSE_SECRET: ${{ secrets.DAY_CLOSE_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$DAY_CLOSE_SECRET" ]; then
+            echo "APP_URL or DAY_CLOSE_SECRET is not set yet; skipping."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --retry 2 --retry-delay 10 --max-time 90 \
+            -X POST "${APP_URL%/}/api/internal/day-close" \
+            -H "Authorization: Bearer $DAY_CLOSE_SECRET"
