@@ -31,6 +31,7 @@ type Person = {
     genres: string[];
     experienceYears: number;
     bio: string;
+    openToTeaching: boolean;
     isPublic: boolean;
   };
   /** Days ago (1 = yesterday) on which this person did NOT practise. */
@@ -43,28 +44,47 @@ const PEOPLE: Person[] = [
   {
     key: "meera", name: "Meera Raghavan", missed: [], todayMinutes: 25,
     profile: { locality: "Mylapore, Chennai", instruments: ["Veena", "Vocals"], genres: ["Carnatic"], experienceYears: 12,
-      bio: "Learning under a senior vidwan. Currently working on varnams and manodharma.", isPublic: true },
+      bio: "Learning under a senior vidwan. Currently working on varnams and manodharma.", openToTeaching: true, isPublic: true },
   },
   {
     key: "ishaan", name: "Ishaan Nair", missed: [9], todayMinutes: 0,
     profile: { locality: "Indiranagar, Bengaluru", instruments: ["Violin"], genres: ["Carnatic", "Indian fusion"], experienceYears: 7,
-      bio: "Accompanist in training. Looking for people to jam ragas with on weekends.", isPublic: true },
+      bio: "Accompanist in training. Looking for people to jam ragas with on weekends.", openToTeaching: false, isPublic: true },
   },
   {
     key: "kavya", name: "Kavya Iyer", missed: [4], todayMinutes: 10,
     profile: { locality: "Dadar, Mumbai", instruments: ["Tabla"], genres: ["Hindustani"], experienceYears: 9,
-      bio: "Teen taal every morning. Always open to riyaaz buddies.", isPublic: true },
+      bio: "Teen taal every morning. Always open to riyaaz buddies.", openToTeaching: true, isPublic: true },
   },
   {
     key: "arjun", name: "Arjun Menon", missed: [], todayMinutes: 21,
     profile: { locality: "Kothrud, Pune", instruments: ["Guitar", "Keyboard"], genres: ["Rock", "Indian fusion"], experienceYears: 5,
-      bio: "Bringing Carnatic ideas into a rock band.", isPublic: true },
+      bio: "Bringing Carnatic ideas into a rock band.", openToTeaching: false, isPublic: true },
   },
   {
     key: "nisha", name: "Nisha Patel", missed: [], todayMinutes: 0,
     profile: { locality: "Banjara Hills, Hyderabad", instruments: ["Flute"], genres: ["Hindustani", "Carnatic"], experienceYears: 4,
-      bio: "Private profile, to show what a hidden profile looks like.", isPublic: false },
+      bio: "Private profile, to show what a hidden profile looks like.", openToTeaching: false, isPublic: false },
   },
+];
+
+// More public musicians so that Find musicians has something to search. They are not in
+// the demo group; they exist only to show the filters.
+const EXTRAS: Array<{ key: string; name: string; profile: Person["profile"] }> = [
+  { key: "anand", name: "Anand Krishnan", profile: { locality: "T. Nagar, Chennai", instruments: ["Mridangam"], genres: ["Carnatic"], experienceYears: 18,
+      bio: "Percussionist and teacher. Beginners welcome, I teach in person and online.", openToTeaching: true, isPublic: true } },
+  { key: "lakshmi", name: "Lakshmi Venkat", profile: { locality: "Adyar, Chennai", instruments: ["Vocals"], genres: ["Carnatic", "Devotional"], experienceYears: 22,
+      bio: "Vocal teacher for children and adults, with a focus on voice culture.", openToTeaching: true, isPublic: true } },
+  { key: "rohan", name: "Rohan Deshmukh", profile: { locality: "Kothrud, Pune", instruments: ["Sitar"], genres: ["Hindustani"], experienceYears: 11,
+      bio: "Evening riyaaz, raag Yaman this month.", openToTeaching: false, isPublic: true } },
+  { key: "farah", name: "Farah Khan", profile: { locality: "Bandra, Mumbai", instruments: ["Vocals", "Harmonium"], genres: ["Ghazal", "Hindustani"], experienceYears: 14,
+      bio: "Ghazal singer. Happy to teach harmonium basics.", openToTeaching: true, isPublic: true } },
+  { key: "sanjay", name: "Sanjay Pillai", profile: { locality: "Indiranagar, Bengaluru", instruments: ["Keyboard", "Piano"], genres: ["Film music", "Jazz"], experienceYears: 6,
+      bio: "Session player looking for a band.", openToTeaching: false, isPublic: true } },
+  { key: "divya", name: "Divya Subramanian", profile: { locality: "Mylapore, Chennai", instruments: ["Violin"], genres: ["Carnatic", "Western classical"], experienceYears: 9,
+      bio: "Violin student, learning to accompany concerts.", openToTeaching: false, isPublic: true } },
+  { key: "tarun", name: "Tarun Rao", profile: { locality: "Jubilee Hills, Hyderabad", instruments: ["Guitar"], genres: ["Rock", "Indian fusion"], experienceYears: 3,
+      bio: "Just started, practising scales daily.", openToTeaching: false, isPublic: true } },
 ];
 
 const emailOf = (key: string) => `${key}${DOMAIN}`;
@@ -139,6 +159,58 @@ async function main() {
     ids.set(person.key, user.id);
   }
   const ownerId = ids.get("meera")!;
+
+  for (const extra of EXTRAS) {
+    const created = await prisma.user.create({
+      data: {
+        email: emailOf(extra.key),
+        passwordHash,
+        name: extra.name,
+        createdAt: joined,
+        profile: { create: extra.profile },
+      },
+      select: { id: true },
+    });
+    ids.set(extra.key, created.id);
+  }
+
+  // Contact requests, so the Requests page has something in it. Meera has one waiting
+  // for her answer and one she sent. Ishaan's request to Anand was approved.
+  // The shared contact is a fake address; nothing here is a real person.
+  const daysBefore = (n: number) => new Date(now.getTime() - n * 24 * 60 * 60 * 1000);
+  await prisma.contactRequest.createMany({
+    data: [
+      {
+        requesterId: ids.get("arjun")!,
+        targetId: ids.get("meera")!,
+        introduction: "Arjun, guitarist in a fusion band",
+        fromLocation: "Kothrud, Pune",
+        message: "I want to bring Carnatic phrasing into my solos. Could we talk about a few lessons online?",
+        status: "PENDING",
+        createdAt: daysBefore(1),
+      },
+      {
+        requesterId: ids.get("meera")!,
+        targetId: ids.get("lakshmi")!,
+        introduction: "Meera, veena student for twelve years",
+        fromLocation: "Mylapore, Chennai",
+        message: "I would like to work on my vocal practice for manodharma. Are you taking students?",
+        status: "PENDING",
+        createdAt: daysBefore(2),
+      },
+      {
+        requesterId: ids.get("ishaan")!,
+        targetId: ids.get("anand")!,
+        introduction: "Ishaan, violinist who accompanies vocal concerts",
+        fromLocation: "Indiranagar, Bengaluru",
+        message: "I want to understand laya better to follow percussionists. Would you be open to a chat?",
+        status: "APPROVED",
+        sharedContact: "anand.demo@example.com (demo address, not real)",
+        respondedAt: daysBefore(3),
+        createdAt: daysBefore(5),
+      },
+    ],
+  });
 
   // 2. The group, created two weeks ago, with everyone already a member
   const group = await prisma.group.create({
@@ -237,6 +309,7 @@ async function main() {
   console.log("\nDemo accounts (same password for all):");
   for (const person of PEOPLE) console.log(`  ${emailOf(person.key)}`);
   console.log(`  password: ${PASSWORD}`);
+  console.log(`  plus ${EXTRAS.length} more public musicians for Find musicians (not in the group)`);
   console.log(`  group invite code: ${INVITE_CODE}`);
 }
 

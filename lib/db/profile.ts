@@ -1,3 +1,4 @@
+import { getLatestRequestSummary, type RequestSummary } from "@/lib/db/contact-requests";
 import { prisma } from "@/lib/db/prisma";
 import { readBalances } from "@/lib/db/wallet";
 import { blankToNull, normalizeTags } from "@/lib/profile/tags";
@@ -11,6 +12,7 @@ export type MyProfile = {
   genres: string[];
   experienceYears: number | null;
   bio: string;
+  openToTeaching: boolean;
   isPublic: boolean;
 };
 
@@ -27,6 +29,7 @@ export async function getMyProfile(userId: string): Promise<MyProfile | null> {
           genres: true,
           experienceYears: true,
           bio: true,
+          openToTeaching: true,
           isPublic: true,
         },
       },
@@ -41,6 +44,7 @@ export async function getMyProfile(userId: string): Promise<MyProfile | null> {
     genres: user.profile?.genres ?? [],
     experienceYears: user.profile?.experienceYears ?? null,
     bio: user.profile?.bio ?? "",
+    openToTeaching: user.profile?.openToTeaching ?? false,
     isPublic: user.profile?.isPublic ?? false,
   };
 }
@@ -56,6 +60,7 @@ export async function saveMyProfile(
     genres: normalizeTags(input.genres),
     experienceYears: input.experienceYears,
     bio: blankToNull(input.bio),
+    openToTeaching: input.openToTeaching,
     isPublic: input.isPublic,
   };
   await prisma.$transaction([
@@ -138,9 +143,12 @@ export type PublicProfile = {
   genres: string[];
   experienceYears: number | null;
   bio: string | null;
+  openToTeaching: boolean;
   bestStreak: number;
   memberSince: Date;
   isSelf: boolean;
+  /** Your latest contact request to this person, if any. Always null on your own profile. */
+  contactRequest: RequestSummary | null;
 };
 
 /**
@@ -165,6 +173,7 @@ export async function getPublicProfile(
           genres: true,
           experienceYears: true,
           bio: true,
+          openToTeaching: true,
           isPublic: true,
         },
       },
@@ -174,6 +183,7 @@ export async function getPublicProfile(
   if (!user) return null;
   const isSelf = viewerId === targetId;
   if (!isSelf && !user.profile?.isPublic) return null;
+  const contactRequest = isSelf ? null : await getLatestRequestSummary(viewerId, targetId);
 
   return {
     id: user.id,
@@ -183,8 +193,10 @@ export async function getPublicProfile(
     genres: user.profile?.genres ?? [],
     experienceYears: user.profile?.experienceYears ?? null,
     bio: user.profile?.bio ?? null,
+    openToTeaching: user.profile?.openToTeaching ?? false,
     bestStreak: Math.max(0, ...user.memberships.map((m) => m.longestStreak)),
     memberSince: user.createdAt,
     isSelf,
+    contactRequest,
   };
 }

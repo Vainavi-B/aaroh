@@ -7,16 +7,8 @@ import { TagInput } from "@/components/tag-input";
 import { Button, Card, Field, inputClass, Notice, StreakBadge } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDuration } from "@/lib/client/format";
+import { GENRES, INSTRUMENTS } from "@/lib/client/music-options";
 import type { MyProfile, Overview } from "@/lib/client/types";
-
-const INSTRUMENTS = [
-  "Vocals", "Veena", "Violin", "Flute", "Mridangam", "Ghatam", "Kanjira", "Tabla", "Sitar", "Sarod",
-  "Harmonium", "Santoor", "Nadaswaram", "Guitar", "Keyboard", "Piano", "Drums", "Bass", "Saxophone",
-];
-const GENRES = [
-  "Carnatic", "Hindustani", "Film music", "Devotional", "Western classical", "Jazz", "Rock", "Pop",
-  "Indian fusion", "Folk", "Ghazal", "Light music",
-];
 
 export default function ProfilePage() {
   return (
@@ -169,6 +161,7 @@ function EditProfile({
   const [genres, setGenres] = useState(initial.genres);
   const [years, setYears] = useState(initial.experienceYears === null ? "" : String(initial.experienceYears));
   const [bio, setBio] = useState(initial.bio);
+  const [openToTeaching, setOpenToTeaching] = useState(initial.openToTeaching);
   const [isPublic, setIsPublic] = useState(initial.isPublic);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -189,6 +182,7 @@ function EditProfile({
           genres,
           experienceYears: years.trim() === "" ? null : Number(years),
           bio,
+          openToTeaching,
           isPublic,
         },
       });
@@ -226,6 +220,22 @@ function EditProfile({
             </Field>
           </div>
 
+          <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
+            <input
+              type="checkbox"
+              checked={openToTeaching}
+              onChange={(e) => setOpenToTeaching(e.target.checked)}
+              className="mt-1 h-4 w-4 accent-saffron"
+            />
+            <span>
+              <span className="font-medium">I am open to teaching</span>
+              <span className="block text-xs text-muted">
+                Shows an &quot;Open to teaching&quot; badge on your public profile and lets students find you when
+                they filter for teachers.
+              </span>
+            </span>
+          </label>
+
           <Field label="A line about you" hint="Your teacher or gharana, what you are working on, what you are looking for. 400 characters at most.">
             <textarea className={`${inputClass} min-h-24`} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={400} />
           </Field>
@@ -243,8 +253,8 @@ function EditProfile({
                 <span className="font-medium">Make my profile public</span>
                 <span className="block text-xs text-muted">
                   When on, other signed-in Aaroh users can see your name, locality, instruments, genres,
-                  years of training, the line about you, and your best streak. When off, only you can see
-                  this page. Your email, your groups and your points are never shown to others.
+                  years of training, whether you are open to teaching, the line about you, and your best
+                  streak, and they can find you in Find musicians. When off, only you can see this page. Your email, your groups and your points are never shown to others.
                 </span>
               </span>
             </label>

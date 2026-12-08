@@ -21,6 +21,8 @@ function isActive(pathname: string, href: string): boolean {
 const links = [
   { href: "/dashboard", label: "Groups" },
   { href: "/practice", label: "Practice" },
+  { href: "/musicians", label: "Find musicians" },
+  { href: "/requests", label: "Requests" },
   { href: "/practice-room", label: "Practice room" },
 ];
 
@@ -29,6 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
+  const [pending, setPending] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +48,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [router]);
+
+  // How many contact requests wait for your answer; refreshed on every page change.
+  useEffect(() => {
+    let cancelled = false;
+    api<{ pending: number }>("/api/contact-requests/count")
+      .then((data) => {
+        if (!cancelled) setPending(data.pending);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   async function logout() {
     try {
@@ -83,6 +99,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   }`}
                 >
                   {link.label}
+                  {link.href === "/requests" && pending > 0 ? (
+                    <span
+                      className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-saffron px-1.5 text-xs font-semibold text-white"
+                      aria-label={`${pending} waiting for your answer`}
+                    >
+                      {pending}
+                    </span>
+                  ) : null}
                 </Link>
               ))}
             </nav>

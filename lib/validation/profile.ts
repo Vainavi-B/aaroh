@@ -14,6 +14,7 @@ export const updateProfileSchema = z.strictObject({
   genres: tagList,
   experienceYears: z.number().int().min(0).max(80).nullable(),
   bio: z.string().trim().max(400),
+  openToTeaching: z.boolean(),
   isPublic: z.boolean(),
 });
 

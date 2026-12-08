@@ -14,6 +14,15 @@ enum Visibility {
   @@map("visibility")
 }
 
+enum ContactRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  CANCELLED
+
+  @@map("contact_request_status")
+}
+
 enum SessionState {
   CREATED
   RUNNING
@@ -83,6 +92,8 @@ model User {
   auditActions       AuditLog[]           @relation("AuditActor")
   auditTargets       AuditLog[]           @relation("AuditTarget")
   profile            UserProfile?
+  sentContactRequests     ContactRequest[] @relation("ContactRequester")
+  receivedContactRequests ContactRequest[] @relation("ContactTarget")
 
   @@map("users")
 }
@@ -227,9 +238,35 @@ model UserProfile {
   experienceYears Int?     @map("experience_years")
   bio             String?
   isPublic        Boolean  @default(false) @map("is_public")
+  openToTeaching  Boolean  @default(false) @map("open_to_teaching")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([isPublic])
   @@map("user_profiles")
+}
+
+// A request to share contact details. The requester introduces themselves; the person
+// asked can approve (and choose what to share) or decline. What they share is stored
+// here and is returned only to the requester, and only once the request is APPROVED.
+model ContactRequest {
+  id            String               @id @default(uuid()) @db.Uuid
+  requesterId   String               @map("requester_id") @db.Uuid
+  targetId      String               @map("target_id") @db.Uuid
+  introduction  String
+  fromLocation  String               @map("from_location")
+  message       String
+  status        ContactRequestStatus @default(PENDING)
+  sharedContact String?              @map("shared_contact")
+  respondedAt   DateTime?            @map("responded_at") @db.Timestamptz(3)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  requester     User                 @relation("ContactRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  target        User                 @relation("ContactTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@index([targetId, status, createdAt])
+  @@index([requesterId, status, createdAt])
+  @@index([requesterId, targetId])
+  @@map("contact_requests")
 }

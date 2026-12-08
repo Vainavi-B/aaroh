@@ -72,6 +72,7 @@ export type MyProfile = {
   genres: string[];
   experienceYears: number | null;
   bio: string;
+  openToTeaching: boolean;
   isPublic: boolean;
 };
 
@@ -102,7 +103,60 @@ export type PublicProfile = {
   genres: string[];
   experienceYears: number | null;
   bio: string | null;
+  openToTeaching: boolean;
   bestStreak: number;
   memberSince: string;
   isSelf: boolean;
+  contactRequest: { id: string; status: ContactRequestStatus; sharedContact: string | null } | null;
 };
+
+export type MusicianCard = {
+  id: string;
+  name: string;
+  locality: string | null;
+  instruments: string[];
+  genres: string[];
+  experienceYears: number | null;
+  openToTeaching: boolean;
+  bioSnippet: string | null;
+  bestStreak: number;
+};
+
+export type MusicianSearchResult = {
+  results: MusicianCard[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export type ContactRequestStatus = "PENDING" | "APPROVED" | "DECLINED" | "CANCELLED";
+
+export type ReceivedRequest = {
+  id: string;
+  requesterId: string;
+  requesterName: string;
+  requesterProfilePublic: boolean;
+  introduction: string;
+  fromLocation: string;
+  message: string;
+  status: ContactRequestStatus;
+  createdAt: string;
+  respondedAt: string | null;
+  sharedContact: string | null;
+};
+
+export type SentRequest = {
+  id: string;
+  targetId: string;
+  targetName: string;
+  introduction: string;
+  fromLocation: string;
+  message: string;
+  status: ContactRequestStatus;
+  createdAt: string;
+  respondedAt: string | null;
+  sharedContact: string | null;
+};
+
+export type MyContactRequests = { received: ReceivedRequest[]; sent: SentRequest[] };

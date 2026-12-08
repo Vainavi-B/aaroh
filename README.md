@@ -23,6 +23,8 @@ them, and the production habits (tests, structured logs, migrations, secrets).
   cover a missed day, and a points ledger that cannot double-award
 - Musician profiles (instruments, genres, locality, years of training) with a
   public or private switch, plus a personal overview of streaks and totals
+- **Contact requests**: contact details are never on profiles. A musician asks (who they are, where from, why), and the person asked approves and chooses what to share, or declines. Only the requester ever sees it
+- **Find musicians**: search public profiles by locality, instrument, genre, years of experience, a keyword, and "open to teaching", with sorting and paging
 - A **Practice Room** that runs in the browser: a metronome with Carnatic thalams, gati and a silent visual-only mode, a tanpura drone, and sustained piano or synth notes in nine scales
 - Demo data script, 120+ unit tests, structured JSON logs with request IDs
 
@@ -80,7 +82,7 @@ docker compose up -d
 npx prisma migrate deploy
 npx prisma generate
 
-# 3. optional demo data (five musicians and a group with two weeks of history)
+# 3. optional demo data (five musicians and a group with two weeks of history, plus seven more public profiles to search)
 npm run seed
 
 # 4. start
@@ -112,7 +114,9 @@ seed script (`DemoPass123!` by default). Sign in as `meera@demo.aaroh.app`.
    member from the group page: Kavya's profile is public, Nisha's is private
    and shows "Profile not available".
 6. **Practice Room**: open Practice room. Pick Aadi thalam, start the metronome, switch the sound off to show the visual-only mode. Then open Shruti, choose Tanpura and press start, and try Sustained piano with the Mohanam scale.
-7. **Day-close** (optional, terminal): call the job and show it is safe to
+7. **Find musicians**: open Find musicians. Search `Chennai`, then tick "Open to teaching", then try instrument `veena, violin`. Nisha is private and never appears.
+8. **Contact requests**: on a musician's profile press "Request contact details" and fill in who you are, where you are from and why. Sign in as the other person (see the Requests link in the top bar), approve with some contact text, then sign back in as the first person to see it. Meera already has one request waiting and one she sent.
+9. **Day-close** (optional, terminal): call the job and show it is safe to
    repeat (see `docs/STREAKS.md`).
 
 ## API overview
@@ -125,6 +129,8 @@ seed script (`DemoPass123!` by default). Sign in as `meera@demo.aaroh.app`.
 | Practice | `POST /api/practice-sessions` (Idempotency-Key header), `GET /api/practice-sessions/current`, `POST /api/practice-sessions/[id]/stop` |
 | Wallet | `GET /api/wallet`, `POST /api/wallet/freezes` (Idempotency-Key header) |
 | Profile | `GET, PUT /api/profile`, `GET /api/profile/overview`, `GET /api/users/[id]/profile` |
+| Contact requests | `GET, POST /api/contact-requests`, `GET /api/contact-requests/count`, `POST /api/contact-requests/[id]/approve`, `.../decline`, `.../cancel` |
+| Discovery | `GET /api/musicians?q=&locality=&instrument=&genre=&teaching=1&minYears=&sort=&page=` |
 | Internal | `POST /api/internal/day-close` (Bearer secret) |
 
 ## Decisions worth reading
@@ -136,6 +142,12 @@ seed script (`DemoPass123!` by default). Sign in as `meera@demo.aaroh.app`.
 - **Append-only ledger.** Balances are sums, so history is never lost.
 - **One global lock order.** User rows first (ascending id), then the group row,
   in every transaction, so transactions cannot deadlock each other.
+- **Contact details move only by consent.** The shared text is stored on the request
+  and returned only to the requester, only once approved. Answers are locked on the
+  request row so two answers at once cannot both win, and limits stop spam (one open
+  request per person, ten waiting at a time, a 7 day wait after a decline).
+- **Search never widens access.** Find musicians reads public profiles only, never
+  selects email, and passes every typed value as a query parameter, never as SQL text.
 - **Private means invisible.** Private groups and private profiles answer 404, the
   same as "does not exist", so nothing can be probed.
 - **Pure rules, tested.** A 30-day simulation test plays the streak engine over a
@@ -155,6 +167,8 @@ lib/groups/          group rules (pure)
 lib/practice/        session state machine, practice date, progress rules (pure)
 lib/streaks/         streak engine, dates, wallet rules (pure)
 lib/profile/         profile tag rules (pure)
+lib/discover/        search filter parsing (pure)
+lib/contact/         contact request rules (pure)
 lib/validation/      zod schemas
 lib/logging/         pino logger and request IDs
 prisma/              schema and migrations
@@ -169,6 +183,8 @@ docs/                design notes
   store such as Redis is needed with more than one instance.
 - The day-close job must be triggered by a scheduler (cron, a hosted cron
   service, or a queue worker). It is idempotent, so running it more often is safe.
-- Not built yet: the Practice Room (metronome, thalam patterns, shruti drone),
-  microphone-based "verified" practice, discovery of musicians and bands, and
-  metrics and tracing.
+- Search matches text inside profiles with `position()` and a scan of public
+  profiles. That is fine for thousands of profiles; for a large user base it would
+  move to trigram or full-text indexes. Discovery of bands and messaging between
+  musicians are not built.
+- Not built yet: microphone-based "verified" practice, and metrics and tracing.

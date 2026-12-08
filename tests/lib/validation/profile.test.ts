@@ -8,6 +8,7 @@ const valid = {
   genres: ["Carnatic"],
   experienceYears: 12,
   bio: "Practising every morning.",
+  openToTeaching: false,
   isPublic: true,
 };
 
@@ -34,6 +35,12 @@ describe("updateProfileSchema", () => {
     const { isPublic, ...rest } = valid;
     void isPublic;
     expect(updateProfileSchema.safeParse(rest).success).toBe(false);
+  });
+  it("requires an explicit open-to-teaching choice", () => {
+    const { openToTeaching, ...rest } = valid;
+    void openToTeaching;
+    expect(updateProfileSchema.safeParse(rest).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ ...valid, openToTeaching: "yes" }).success).toBe(false);
   });
   it("rejects unknown fields (such as trying to set an id)", () =>
     expect(updateProfileSchema.safeParse({ ...valid, userId: "x" }).success).toBe(false));
