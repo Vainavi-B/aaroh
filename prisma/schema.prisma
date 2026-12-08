@@ -79,6 +79,7 @@ model User {
   id                 String               @id @default(uuid()) @db.Uuid
   email              String               @unique
   passwordHash       String               @map("password_hash")
+  googleSub          String?              @unique @map("google_sub")
   name               String
   timezone           String               @default("Asia/Kolkata")
   createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)

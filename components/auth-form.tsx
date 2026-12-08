@@ -6,12 +6,18 @@ import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "@/lib/client/api";
 import { Button, Card, Field, inputClass, Notice } from "@/components/ui";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export function AuthForm({
+  mode,
+  notice = "",
+}: {
+  mode: "login" | "signup";
+  notice?: string;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(notice);
   const [busy, setBusy] = useState(false);
   const isSignup = mode === "signup";
 
@@ -65,6 +71,17 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               {busy ? "Please wait..." : isSignup ? "Sign up" : "Log in"}
             </Button>
           </form>
+          <div className="my-4 flex items-center gap-3 text-xs text-muted">
+            <span className="h-px flex-1 bg-current opacity-20" />
+            or
+            <span className="h-px flex-1 bg-current opacity-20" />
+          </div>
+          <a
+            href="/api/auth/google/start"
+            className="block w-full rounded-lg border border-current/20 px-4 py-2 text-center text-sm font-medium hover:bg-black/5"
+          >
+            Continue with Google
+          </a>
         </Card>
         <p className="mt-4 text-center text-sm text-muted">
           {isSignup ? "Already have an account? " : "New to Aaroh? "}
