@@ -12,6 +12,16 @@ It is a full-stack TypeScript project built as a capstone: the interesting
 parts are the correctness of the streak rules, the concurrency control around
 them, and the production habits (tests, structured logs, migrations, secrets).
 
+## Live demo
+
+**https://aaroh-delta.vercel.app**
+
+Hosted on Vercel with a Supabase (Postgres, Mumbai) database. You can sign up
+with any address, or explore the seeded demo musicians (accounts ending in
+`@demo.aaroh.app`; the demo password is in `scripts/seed.ts`). Health check:
+`/api/health`. A scheduled GitHub Actions workflow calls the day-close job
+every three hours, which also keeps the free database from pausing.
+
 ## Features
 
 - Accounts with hashed passwords, signed session cookies and login rate limiting
@@ -187,4 +197,7 @@ docs/                design notes
   profiles. That is fine for thousands of profiles; for a large user base it would
   move to trigram or full-text indexes. Discovery of bands and messaging between
   musicians are not built.
+- Emails are format-checked, normalised and unique, but ownership is not verified,
+  and there is no forgot-password flow. Both need an email service (verification
+  and reset tokens) or "Sign in with Google"; they are the next security steps.
 - Not built yet: microphone-based "verified" practice, and metrics and tracing.
