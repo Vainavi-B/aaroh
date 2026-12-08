@@ -24,7 +24,9 @@ every three hours, which also keeps the free database from pausing.
 
 ## Features
 
-- Accounts with hashed passwords, signed session cookies and login rate limiting
+- Accounts with hashed passwords, signed session cookies and login rate limiting,
+  plus "Continue with Google" (OAuth code flow with PKCE, state and nonce checks,
+  ID token verified against Google's keys, verified emails only)
 - Groups with invite codes, public or private visibility, owner tools (remove a
   member with a recorded reason, transfer ownership), member caps
 - A practice timer whose clock lives on the **server**, safe against retries and
@@ -197,7 +199,9 @@ docs/                design notes
   profiles. That is fine for thousands of profiles; for a large user base it would
   move to trigram or full-text indexes. Discovery of bands and messaging between
   musicians are not built.
-- Emails are format-checked, normalised and unique, but ownership is not verified,
-  and there is no forgot-password flow. Both need an email service (verification
-  and reset tokens) or "Sign in with Google"; they are the next security steps.
+- Emails typed into the signup form are format-checked, normalised and unique, but
+  ownership is not verified, and there is no forgot-password flow; both need an
+  email service. Google sign-in covers both for Google users. A Google login is
+  refused if its email already belongs to a password account, because an unverified
+  signup could otherwise be used to pre-claim someone else's address.
 - Not built yet: microphone-based "verified" practice, and metrics and tracing.
