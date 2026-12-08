@@ -6,7 +6,7 @@
 // audio clock the exact start time of each click that falls in the next 120 ms.
 // The audio hardware then plays them on time, however busy the page is.
 
-import { renderTanpuraString } from "./tanpura-synth";
+import { renderTanpuraString, toneCutoff } from "./tanpura-synth";
 import { describeTick, secondsPerTick, type Beat, type TickInfo } from "./ticks";
 
 const LOOKAHEAD_SECONDS = 0.12;
@@ -192,6 +192,8 @@ export type DroneSettings = {
   pluckSeconds: number;
   /** 0 to 1 */
   volume: number;
+  /** 0 = warm and soft, 1 = bright. Sets a low-pass filter, so it changes the sound at once. */
+  brightness: number;
 };
 
 const RENDER_RATE = 32000; // strings are rendered at this rate; the browser resamples
@@ -219,6 +221,7 @@ export class DroneEngine {
   private nextTime = 0;
   private pluckIndex = 0;
   private buffers = new Map<string, AudioBuffer>();
+  private tone: BiquadFilterNode | null = null;
 
   constructor(private readonly getSettings: () => DroneSettings) {}
 
@@ -228,7 +231,16 @@ export class DroneEngine {
 
   async start(): Promise<void> {
     if (this.out) return;
-    this.out = createOutput(this.getSettings().volume);
+    const settings = this.getSettings();
+    this.out = createOutput(settings.volume);
+    // A gentle low-pass filter that takes the harsh edge off the strings. All plucks go
+    // through it before the reverb.
+    const tone = this.out.ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.Q.value = 0.4;
+    tone.frequency.value = toneCutoff(settings.brightness);
+    tone.connect(this.out.bus);
+    this.tone = tone;
     await this.out.ctx.resume();
     this.nextTime = this.out.ctx.currentTime + 0.15;
     this.pluckIndex = 0;
@@ -241,6 +253,7 @@ export class DroneEngine {
     this.timer = null;
     const out = this.out;
     this.out = null;
+    this.tone = null;
     if (out) {
       // Fade out gently instead of cutting the strings off.
       out.master.gain.setTargetAtTime(0, out.ctx.currentTime, 0.4);
@@ -253,6 +266,7 @@ export class DroneEngine {
     if (!out) return;
     const s = this.getSettings();
     out.master.gain.value = s.volume;
+    this.tone?.frequency.setTargetAtTime(toneCutoff(s.brightness), out.ctx.currentTime, 0.05);
     while (this.nextTime < out.ctx.currentTime + 0.35) {
       const index = this.pluckIndex % s.strings.length;
       this.pluck(out, s.strings[index], index, this.nextTime);
@@ -287,7 +301,7 @@ export class DroneEngine {
 
     source.connect(gain);
     gain.connect(pan);
-    pan.connect(out.bus);
+    pan.connect(this.tone ?? out.bus);
     source.start(time + Math.random() * 0.015);
   }
 }

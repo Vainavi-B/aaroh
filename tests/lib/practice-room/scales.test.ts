@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCALES, keysFor, noteFrequency, scaleById, swaraLabel } from "../../../lib/practice-room/scales";
+import { SCALES, keysFor, madhyamaOf, noteFrequency, scaleById, swaraLabel } from "../../../lib/practice-room/scales";
 
 describe("scales", () => {
   it("every scale starts on Sa, rises, and stays within one octave", () => {
@@ -28,5 +28,18 @@ describe("scales", () => {
   it("the upper Sa is exactly double the frequency, and Pa is about 1.4983", () => {
     expect(noteFrequency(200, 12)).toBeCloseTo(400, 8);
     expect(noteFrequency(200, 7) / 200).toBeCloseTo(1.4983, 3);
+  });
+  it("finds M1 or M2 as the Ma of a scale, or none", () => {
+    expect(madhyamaOf(scaleById("shankarabharanam"))).toBe(5);
+    expect(madhyamaOf(scaleById("kalyani"))).toBe(6);
+    expect(madhyamaOf(scaleById("madhyamavathi"))).toBe(5);
+    expect(madhyamaOf(scaleById("mohanam"))).toBeNull();
+    expect(madhyamaOf(scaleById("hamsadhwani"))).toBeNull();
+  });
+  it("the Ma of every scale is one of its keys, so Sa + Ma always lights a key", () => {
+    for (const s of SCALES) {
+      const ma = madhyamaOf(s);
+      if (ma !== null) expect(keysFor(s)).toContain(ma);
+    }
   });
 });

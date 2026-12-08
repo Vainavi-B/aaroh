@@ -12,7 +12,7 @@ import {
   type MetronomeSettings,
 } from "@/lib/practice-room/engine";
 import { ThalamHands } from "@/components/thalam-hands";
-import { SCALES, keysFor, noteFrequency, scaleById, swaraLabel } from "@/lib/practice-room/scales";
+import { SCALES, keysFor, madhyamaOf, noteFrequency, scaleById, swaraLabel } from "@/lib/practice-room/scales";
 import {
   NOTE_NAMES,
   saFrequency,
@@ -383,6 +383,7 @@ function DronePanel() {
   const [range, setRange] = useState<OctaveRange>("mid");
   const [second, setSecond] = useState<SecondString>("pa");
   const [pluckSeconds, setPluckSeconds] = useState(1.1);
+  const [brightness, setBrightness] = useState(0.35);
   const [volume, setVolume] = useState(0.7);
   const [running, setRunning] = useState(false);
   const [scaleId, setScaleId] = useState("shankarabharanam");
@@ -392,8 +393,8 @@ function DronePanel() {
   const scale = scaleById(scaleId);
 
   const settings = useMemo<DroneSettings>(
-    () => ({ strings: tanpuraStrings(saHz, second), pluckSeconds, volume }),
-    [saHz, second, pluckSeconds, volume],
+    () => ({ strings: tanpuraStrings(saHz, second), pluckSeconds, volume, brightness }),
+    [saHz, second, pluckSeconds, volume, brightness],
   );
   const settingsRef = useRef(settings);
   const volumeRef = useRef(volume);
@@ -478,6 +479,7 @@ function DronePanel() {
   }
 
   const keys = keysFor(scale);
+  const ma = madhyamaOf(scale);
   const isKeys = sound !== "tanpura";
 
   return (
@@ -544,7 +546,14 @@ function DronePanel() {
             <select
               className="w-full rounded-lg border border-line bg-white px-3 py-2"
               value={scaleId}
-              onChange={(e) => setScaleId(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setScaleId(next);
+                // Let go of held notes that are not keys in the new scale, so no note keeps
+                // sounding without a lit key.
+                const allowed = keysFor(scaleById(next));
+                setHeld((current) => current.filter((offset) => allowed.includes(offset)));
+              }}
             >
               {SCALES.map((sc) => (
                 <option key={sc.id} value={sc.id}>
@@ -584,8 +593,15 @@ function DronePanel() {
             <Button variant="secondary" onClick={() => void preset([0, 7])}>
               Sa + Pa
             </Button>
-            <Button variant="secondary" onClick={() => void preset([0, 5])}>
-              Sa + Ma
+            <Button
+              variant="secondary"
+              disabled={ma === null}
+              title={ma === null ? "This scale has no Ma" : undefined}
+              onClick={() => {
+                if (ma !== null) void preset([0, ma]);
+              }}
+            >
+              Sa + {ma === null ? "Ma" : swaraLabel(ma)}
             </Button>
             <Button variant="secondary" onClick={() => void preset([0, 7, 12])}>
               Sa + Pa + Sa&apos;
@@ -603,6 +619,20 @@ function DronePanel() {
           </p>
         </div>
       ) : (
+        <>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">Tone ({brightness < 0.34 ? "warm" : brightness < 0.67 ? "balanced" : "bright"})</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={brightness}
+            onChange={(e) => setBrightness(Number(e.target.value))}
+            className="w-full accent-saffron"
+          />
+          <span className="mt-1 block text-xs text-muted">Slide left if it sounds rough or buzzy, right for more shimmer. It changes while playing.</span>
+        </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">Speed ({pluckSeconds.toFixed(1)} s per string)</span>
           <input
@@ -615,6 +645,7 @@ function DronePanel() {
             className="w-full accent-saffron"
           />
         </label>
+        </>
       )}
 
       <label className="block text-sm">

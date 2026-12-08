@@ -36,6 +36,16 @@ export function keysFor(scale: Scale): number[] {
   return [...scale.offsets, 12];
 }
 
+/**
+ * The Ma of this scale, as semitones above Sa: M1 is 5, M2 is 6. A scale has one or the
+ * other, or neither (Mohanam and Hamsadhwani have no Ma), in which case this is null.
+ */
+export function madhyamaOf(scale: Scale): number | null {
+  if (scale.offsets.includes(5)) return 5;
+  if (scale.offsets.includes(6)) return 6;
+  return null;
+}
+
 /** Frequency of the note `offset` semitones above Sa (equal temperament). */
 export function noteFrequency(saHz: number, offset: number): number {
   return saHz * 2 ** (offset / 12);
