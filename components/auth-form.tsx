@@ -89,6 +89,9 @@ export function AuthForm({
             {isSignup ? "Log in" : "Sign up"}
           </Link>
         </p>
+        <p className="mt-2 text-center text-xs text-muted">
+          <Link href="/privacy" className="underline">Privacy policy</Link>
+        </p>
       </div>
     </div>
   );

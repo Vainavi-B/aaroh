@@ -64,6 +64,9 @@ export default function Home() {
           ))}
         </section>
       </main>
+      <footer className="mx-auto w-full max-w-5xl px-4 py-6 text-center text-sm text-muted">
+        <Link href="/privacy" className="underline">Privacy policy</Link>
+      </footer>
     </div>
   );
 }
